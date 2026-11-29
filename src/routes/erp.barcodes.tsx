@@ -287,9 +287,9 @@ function BarcodesPage() {
           <div className="print-labels mt-4 grid grid-cols-2 gap-2">
             {products.map(product => (
               <div key={product.product_id} className="rounded-lg border p-3">
-                <div className="text-xs font-bold">{product.name}</div>
-                <div className="font-mono text-xs">{product.sku} · {product.barcode}</div>
-                <div className="font-bold">${Number(product.price ?? 0).toFixed(2)}</div>
+                <div className="text-sm font-bold">{product.name ?? product.product_name ?? product.sku}</div>
+                <div className="mt-1 font-bold">Price: ${Number(product.price ?? 0).toFixed(2)}</div>
+                <div className="font-mono text-xs">SKU: {product.sku}</div>
                 <Code39 value={String(product.barcode ?? "")} />
                 <div className="text-center font-mono text-[10px]">{product.barcode}</div>
               </div>
