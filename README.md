@@ -1,44 +1,34 @@
-# StrideSafe ERP
+# IER Outdoor ERP
 
-Build a professional web-based ERP application called StrideSafe ERP for a fictional men's reflective running gear company.
+IER is a fictional camping and outdoor gear retailer built for a live mini-ERP class demonstration.
 
-Use React, TypeScript, and Tailwind CSS. The application will connect to an external Supabase PostgreSQL project.
+The application connects React and TypeScript workflows to a Supabase PostgreSQL database. Vercel deploys the live site. It includes a customer storefront and ERP modules for point of sale, orders, returns, inventory, barcode operations, production, purchasing, MRP, finance, reports, and settings.
 
-Design a modern, polished ERP dashboard with a dark navy sidebar, white main content area, charcoal typography, and electric lime accents. Use responsive layouts.
+## Business and locations
 
-Create navigation for Dashboard, Point of Sale, Sales Orders, Returns & Exchanges, Inventory, Barcode Operations, Production Orders, Purchasing & Suppliers, MRP, Customers, Financials, Reports, and Settings.
+IER sells camping, hiking, apparel, hydration, lighting, and outdoor accessories. Inventory is tracked at three locations:
 
-Also create a separate customer-facing online storefront with a product catalog, shopping cart, customer account area, and pickup ordering interface.
+- Provo Trail Lab
+- Salt Lake Showroom
+- Utah Fulfillment Hub
 
-The company operates three locations:
-
-Provo Retail Store
-
-Salt Lake City Retail Store
-
-Main Distribution Warehouse
-
-For now, build the navigation, layouts, and page structures only. Do not create fake completed transactions, simulate database persistence, or claim that backend features work. Show clear empty states until Supabase is connected.
-
-Make the interface easy to use during a live demonstration.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/5eaf57bb-5f26-428f-ba4d-5a392883abfe).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+The dashboard’s Outdoor Readiness measure shows how many active outdoor product styles have sellable inventory or enough components to build one at a retail location.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Install dependencies and start the development server:
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+npm install
 npm run dev
 ```
+
+Build the application with `npm run build`. The project uses `npm test` for its Vitest suite.
+
+## Deployment and data
+
+- GitHub repository: `joemamaee3u/safestride-erp-live`
+- Hosting: Vercel
+- Database and authentication: Supabase
+
+Database changes are stored as SQL migrations in `supabase/migrations`. Apply new migrations to the connected Supabase project before relying on new database fields or functions.

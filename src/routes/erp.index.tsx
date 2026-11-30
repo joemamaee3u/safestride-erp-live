@@ -36,7 +36,7 @@ function Dashboard() {
   const recentSales = arr(dashboard["recent_sales"]);
   const lowStock = arr(manager["low_stock"]).slice(0, 6);
   const topItems = arr(manager["top_items"]).slice(0, 5);
-  const ready = Number(dashboard["night_run_readiness_percent"] ?? 0);
+  const ready = Number(dashboard["outdoor_readiness_percent"] ?? 0);
   return (
     <>
       <PageHeader icon={LayoutDashboard} title="Dashboard" description="IER Outdoor Gear · live operations" />
@@ -50,10 +50,10 @@ function Dashboard() {
         <Card className="overflow-hidden bg-navy text-navy-foreground shadow-card">
           <CardContent className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-lg">
-              <Badge className="border-lime/40 bg-lime/15 text-lime">AFTER-DARK READINESS</Badge>
-              <h2 className="mt-3 font-display text-2xl font-bold">Night Run Ready</h2>
-              <p className="mt-2 text-sm text-navy-foreground/75">Share of reflective kit styles with sellable stock at a retail location.</p>
-              <p className="mt-4 text-sm">{dashboard["ready_kits"] ?? 0} of {dashboard["total_kits"] ?? 0} kit styles available now</p>
+              <Badge className="border-lime/40 bg-lime/15 text-lime">TRAIL & CAMPSITE READINESS</Badge>
+              <h2 className="mt-3 font-display text-2xl font-bold">Adventure Ready</h2>
+              <p className="mt-2 text-sm text-navy-foreground/75">Share of camping and outdoor styles with sellable stock or enough components to build one at a retail location.</p>
+              <p className="mt-4 text-sm">{dashboard["ready_outdoor_styles"] ?? 0} of {dashboard["total_outdoor_styles"] ?? 0} outdoor styles ready for pickup</p>
             </div>
             <div className="flex size-36 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(#d5ff3f ${ready}%, rgba(255,255,255,.14) 0)` }}>
               <div className="flex size-28 flex-col items-center justify-center rounded-full bg-navy text-center">
