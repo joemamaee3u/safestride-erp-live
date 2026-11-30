@@ -36,6 +36,7 @@ function PosPage() {
   if (query.isPending) return <LoadingState />;
   if (query.error) return <ErrorState error={query.error} />;
   const data = query.data ?? { products:[],inventory:[],customers:[],receipts:[],bom:[],tax_rate:0.0825 };
+  const saleProducts=data.products.filter((p)=>String(p["category"]??"")!=="Components");
   const productId = (p:Obj) => String(p["id"] ?? p["product_id"] ?? "");
   const stockFor = (p:Obj) => data.inventory.filter((r)=>String(r["product_id"])===productId(p));
   const available = (p:Obj) => {
@@ -50,8 +51,8 @@ function PosPage() {
     }));
     return finished+assemble;
   };
-  const categories=["All",...new Set(data.products.map((p)=>String(p["category"]??"Other")))];
-  const visible=data.products.filter((p)=>{
+  const categories=["All",...new Set(saleProducts.map((p)=>String(p["category"]??"Other")))];
+  const visible=saleProducts.filter((p)=>{
     const q=search.trim().toLowerCase();
     const matches=!q || [p["sku"],p["name"],p["barcode"]].some((x)=>String(x??"").toLowerCase().includes(q));
     return matches && (category==="All" || String(p["category"]??"Other")===category);
@@ -67,7 +68,7 @@ function PosPage() {
   });
   const scanItem=(raw=scan)=>{
     const code=raw.trim().toLowerCase();if(!code)return;
-    const product=data.products.find((p)=>[p["barcode"],p["sku"]].some((value)=>String(value??"").toLowerCase()===code));
+    const product=saleProducts.find((p)=>[p["barcode"],p["sku"]].some((value)=>String(value??"").toLowerCase()===code));
     if(product){add(product);setScan("");setSearch("");}else setSearch(raw);
   };
   const complete=async()=>{
