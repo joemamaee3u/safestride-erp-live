@@ -37,7 +37,7 @@ function PurchasingPage(){
    `Payment terms: Net ${order.payment_terms_days}`,
    "",
    "Please confirm receipt of this order."
-  ].join("\\n");
+  ].join("\n");
   const subject=`IER Purchase Order #${order.po_number}`;
   window.location.href=`mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
  };
