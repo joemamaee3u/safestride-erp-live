@@ -12,6 +12,7 @@ import { PageHeader, SectionCard } from "@/components/erp/page-parts";
 import { useActiveLocation } from "@/components/erp/location-context";
 import { useErpAction, useErpModule } from "@/lib/erp-api";
 import { pageMeta } from "@/lib/seo";
+import { CameraBarcodeScanner } from "@/components/erp/camera-barcode-scanner";
 
 export const Route = createFileRoute("/erp/pos")({
   head: () => ({ meta: pageMeta("Point of Sale — IER ERP", "Live in-store register with barcode scan, discounts, taxes, and receipt." ) }),
@@ -35,6 +36,7 @@ function PosPage() {
   if (query.isPending) return <LoadingState />;
   if (query.error) return <ErrorState error={query.error} />;
   const data = query.data ?? { products:[],inventory:[],customers:[],receipts:[],bom:[],tax_rate:0.0825 };
+  const saleProducts=data.products.filter((p)=>String(p["category"]??"")!=="Components");
   const productId = (p:Obj) => String(p["id"] ?? p["product_id"] ?? "");
   const stockFor = (p:Obj) => data.inventory.filter((r)=>String(r["product_id"])===productId(p));
   const available = (p:Obj) => {
@@ -49,8 +51,8 @@ function PosPage() {
     }));
     return finished+assemble;
   };
-  const categories=["All",...new Set(data.products.map((p)=>String(p["category"]??"Other")))];
-  const visible=data.products.filter((p)=>{
+  const categories=["All",...new Set(saleProducts.map((p)=>String(p["category"]??"Other")))];
+  const visible=saleProducts.filter((p)=>{
     const q=search.trim().toLowerCase();
     const matches=!q || [p["sku"],p["name"],p["barcode"]].some((x)=>String(x??"").toLowerCase().includes(q));
     return matches && (category==="All" || String(p["category"]??"Other")===category);
@@ -64,10 +66,10 @@ function PosPage() {
     const id=productId(product);const next={...current};const qty=(next[id]?.quantity??0)+delta;
     if(qty<=0)delete next[id];else next[id]={product,quantity:qty};return next;
   });
-  const scanItem=()=>{
-    const code=scan.trim().toLowerCase();if(!code)return;
-    const product=data.products.find((p)=>[p["barcode"],p["sku"]].some((value)=>String(value??"").toLowerCase()===code));
-    if(product){add(product);setScan("");setSearch("");}else setSearch(scan);
+  const scanItem=(raw=scan)=>{
+    const code=raw.trim().toLowerCase();if(!code)return;
+    const product=saleProducts.find((p)=>[p["barcode"],p["sku"]].some((value)=>String(value??"").toLowerCase()===code));
+    if(product){add(product);setScan("");setSearch("");}else setSearch(raw);
   };
   const complete=async()=>{
     if(locationId==="all" || lines.length===0)return;
@@ -85,6 +87,7 @@ function PosPage() {
           <div className="relative"><Barcode className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input className="h-12 pl-9" placeholder="Scan barcode · press Enter" aria-label="Scan product barcode" value={scan} onChange={(e)=>setScan(e.target.value)} onKeyDown={(e)=>{if(e.key==="Enter"){e.preventDefault();scanItem();}}}/></div>
           <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input className="h-12 pl-9" placeholder="Search products or SKU" value={search} onChange={(e)=>setSearch(e.target.value)}/></div>
         </div>
+        <div className="rounded-xl border bg-card p-4"><CameraBarcodeScanner onDetected={(code)=>scanItem(code)} /></div>
         <div className="flex flex-wrap gap-2">{categories.map((c)=><Button key={c} size="sm" variant={category===c?"default":"outline"} onClick={()=>setCategory(c)}>{c}</Button>)}</div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((p)=><button key={productId(p)} type="button" onClick={()=>add(p)} disabled={available(p)<=0 || locationId==="all"} className="rounded-xl border bg-card p-4 text-left shadow-card transition hover:border-lime hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-50">
