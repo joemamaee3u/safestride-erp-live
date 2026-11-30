@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Banknote, Barcode, CreditCard, Minus, Plus, ScanLine, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +25,7 @@ type CartLine = { product: Obj; quantity: number };
 
 function PosPage() {
   const query = useErpModule<PosData>("pos");
-  const { locationId, locationLabel, locations } = useActiveLocation();
+  const { locationId, setLocationId, locationLabel, locations } = useActiveLocation();
   const [cart, setCart] = useState<Record<string,CartLine>>({});
   const [scan, setScan] = useState("");
   const [search, setSearch] = useState("");
@@ -33,6 +33,15 @@ function PosPage() {
   const [customerId, setCustomerId] = useState("none");
   const [discount, setDiscount] = useState("0");
   const sale = useErpAction<{ sale_id: string; receipt_number: number; total: number; units: number }>("erp_complete_pos_sale");
+  const isRetailLocation = locations.some(
+    (location) => location.id === locationId && location.location_type === "retail",
+  );
+
+  useEffect(() => {
+    if (isRetailLocation || locations.length === 0) return;
+    const defaultRetailLocation = locations.find((location) => location.location_type === "retail");
+    if (defaultRetailLocation) setLocationId(defaultRetailLocation.id);
+  }, [isRetailLocation, locations, setLocationId]);
   if (query.isPending) return <LoadingState />;
   if (query.error) return <ErrorState error={query.error} />;
   const data = query.data ?? { products:[],inventory:[],customers:[],receipts:[],bom:[],tax_rate:0.0825 };
@@ -62,25 +71,29 @@ function PosPage() {
   const discountAmount=subtotal*Math.max(0,Math.min(100,Number(discount)||0))/100;
   const tax=(subtotal-discountAmount)*Number(data.tax_rate??0.0825);
   const total=subtotal-discountAmount+tax;
-  const add=(product:Obj,delta=1)=>setCart((current)=>{
-    const id=productId(product);const next={...current};const qty=(next[id]?.quantity??0)+delta;
-    if(qty<=0)delete next[id];else next[id]={product,quantity:qty};return next;
-  });
+  const add=(product:Obj,delta=1)=>{
+    if(!isRetailLocation)return;
+    setCart((current)=>{
+      const id=productId(product);const next={...current};const qty=(next[id]?.quantity??0)+delta;
+      if(qty<=0)delete next[id];else next[id]={product,quantity:qty};return next;
+    });
+  };
   const scanItem=(raw=scan)=>{
-    const code=raw.trim().toLowerCase();if(!code)return;
+    const code=raw.trim().toLowerCase();if(!code || !isRetailLocation)return;
     const product=saleProducts.find((p)=>[p["barcode"],p["sku"]].some((value)=>String(value??"").toLowerCase()===code));
     if(product){add(product);setScan("");setSearch("");}else setSearch(raw);
   };
   const complete=async()=>{
-    if(locationId==="all" || lines.length===0)return;
+    if(!isRetailLocation || lines.length===0)return;
     await sale.mutateAsync({p_location_id:locationId,p_lines:lines.map((l)=>({product_id:productId(l.product),quantity:l.quantity})),
       p_discount_percent:Number(discount)||0,p_tax_rate:null,p_customer_id:customerId==="none"?null:customerId,p_sales_order_id:null});
     setCart({});setDiscount("0");setCustomerId("none");
   };
   const lastReceipt=sale.data;
   return <>
-    <PageHeader icon={ScanLine} title="Point of Sale" description={locationId==="all"?"Choose a retail location in the header to open its register.":`Register · ${locationLabel}`} />
+    <PageHeader icon={ScanLine} title="Point of Sale" description={!isRetailLocation?"Choose a retail location in the header to open its register.":`Register · ${locationLabel}`} />
     {lastReceipt && <div className="rounded-xl border border-lime/50 bg-lime-soft p-4 text-sm"><strong>Sale complete · Receipt #{lastReceipt.receipt_number}</strong> · {lastReceipt.units} units · {money(lastReceipt.total)} · Inventory and ledger updated.</div>}
+    {!isRetailLocation && <div role="status" className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-warning-foreground">Choose a retail store in the Active location menu before adding items or completing a sale.</div>}
     <div className="grid gap-5 xl:grid-cols-[1fr_390px]">
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr]">
@@ -90,7 +103,7 @@ function PosPage() {
         <div className="rounded-xl border bg-card p-4"><CameraBarcodeScanner onDetected={(code)=>scanItem(code)} /></div>
         <div className="flex flex-wrap gap-2">{categories.map((c)=><Button key={c} size="sm" variant={category===c?"default":"outline"} onClick={()=>setCategory(c)}>{c}</Button>)}</div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((p)=><button key={productId(p)} type="button" onClick={()=>add(p)} disabled={available(p)<=0 || locationId==="all"} className="rounded-xl border bg-card p-4 text-left shadow-card transition hover:border-lime hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-50">
+          {visible.map((p)=><button key={productId(p)} type="button" onClick={()=>add(p)} disabled={available(p)<=0 || !isRetailLocation} className="rounded-xl border bg-card p-4 text-left shadow-card transition hover:border-lime hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-50">
             <div className="flex items-start justify-between gap-2"><div><p className="text-xs font-semibold text-muted-foreground">{String(p["sku"])}</p><p className="mt-1 font-semibold">{String(p["name"])}</p></div><Badge variant={available(p)>0?"lime":"muted"}>{available(p)} available</Badge></div>
             <div className="mt-4 flex items-center justify-between"><span className="font-display text-lg font-bold">{money(p["price"])}</span><span className="text-xs text-muted-foreground">{String(p["category"]??"Gear")}</span></div>
           </button>)}
@@ -106,8 +119,8 @@ function PosPage() {
             <Label htmlFor="pos-discount">Discount %</Label><Input id="pos-discount" type="number" min="0" max="100" step="1" value={discount} onChange={(e)=>setDiscount(e.target.value)}/>
           </div>
           <div className="space-y-2 border-t pt-3 text-sm"><Line label="Subtotal" value={money(subtotal)}/><Line label="Discount" value={`−${money(discountAmount)}`}/><Line label={`Tax (${(Number(data.tax_rate??0.0825)*100).toFixed(2)}%)`} value={money(tax)}/><div className="flex justify-between pt-2 font-display text-xl font-bold"><span>Total</span><span>{money(total)}</span></div></div>
-          <div className="grid grid-cols-2 gap-2"><Button variant="lime" size="xl" disabled={sale.isPending||lines.length===0||locationId==="all"} onClick={()=>void complete()}><CreditCard/> Complete sale</Button><Button variant="outline" size="xl" disabled={sale.isPending||lines.length===0||locationId==="all"} onClick={()=>void complete()}><Banknote/> Cash</Button></div>
-          {sale.error&&<p className="text-sm text-destructive">{sale.error.message}</p>}
+          <div className="grid grid-cols-2 gap-2"><Button variant="lime" size="xl" disabled={sale.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><CreditCard/> Complete sale</Button><Button variant="outline" size="xl" disabled={sale.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><Banknote/> Cash</Button></div>
+          {sale.error&&<p role="alert" className="text-sm text-destructive">{sale.error.message}</p>}
         </CardContent>
       </Card>
     </div>
