@@ -223,13 +223,23 @@ function CatalogPage() {
                     </h3>
                     <div className="mt-3 flex items-center justify-between border-t pt-3">
                       <span className="text-xl font-bold">${Number(product.price).toFixed(2)}</span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSelectedProduct(product)}
-                      >
-                        View item <ArrowRight />
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="lime"
+                          size="sm"
+                          aria-label={"Add " + product.name + " to cart"}
+                          onClick={() => addToCart(product)}
+                        >
+                          <ShoppingBag /> Add to cart
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSelectedProduct(product)}
+                        >
+                          View item <ArrowRight />
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </article>
