@@ -12,8 +12,8 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_JllIwBS0Nv4IuE1zebKjGw_XzKOVr-i
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     storage: brokeredPreviewStorage(),
-    // Keep sessions only in memory so reopening or refreshing requires sign-in.
-    persistSession: false,
+    // Keep sign-in remembered across page refreshes; use Settings to sign out deliberately.
+    persistSession: true,
     autoRefreshToken: true,
   }
 });
