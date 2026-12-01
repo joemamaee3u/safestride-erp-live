@@ -18,7 +18,8 @@ import { useStorefrontCatalog, type ErpProduct } from "@/lib/erp-api";
 import { pageMeta } from "@/lib/seo";
 import { PRODUCT_CATEGORIES } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
-import { useStoreCart } from "@/lib/store-cart";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useStoreCart, type ClothingSize } from "@/lib/store-cart";
 
 export const Route = createFileRoute("/shop/")({
   head: () => ({
@@ -26,6 +27,8 @@ export const Route = createFileRoute("/shop/")({
   }),
   component: CatalogPage,
 });
+
+const CLOTHING_SIZES: ClothingSize[] = ["Small", "Medium", "Large"];
 
 const PRODUCT_PHOTO_INDEX: Record<string, number> = {
   "SSF-101": 0,
@@ -67,6 +70,7 @@ function CatalogPage() {
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ErpProduct | null>(null);
+  const [selectedSizes, setSelectedSizes] = useState<Record<string, ClothingSize>>({});
   const { setLines: setCartLines } = useStoreCart();
   const q = useStorefrontCatalog();
   const products = q.data ?? [];
@@ -93,14 +97,20 @@ function CatalogPage() {
         .reduce((sum, product) => sum + Number(product.quantity_available), 0)
     : 0;
 
+  const requiresSize = (product: ErpProduct) => product.category.toLowerCase() === "clothing";
+
   const addToCart = (product: ErpProduct) => {
+    const size = requiresSize(product) ? selectedSizes[product.id] : undefined;
+    if (requiresSize(product) && !size) return;
     setCartLines((current) => {
-      const existing = current.find((line) => line.product_id === product.id);
+      const existing = current.find((line) => line.product_id === product.id && line.size === size);
       return existing
         ? current.map((line) =>
-            line.product_id === product.id ? { ...line, quantity: line.quantity + 1 } : line,
+            line.product_id === product.id && line.size === size
+              ? { ...line, quantity: line.quantity + 1 }
+              : line,
           )
-        : [...current, { product_id: product.id, quantity: 1 }];
+        : [...current, { product_id: product.id, quantity: 1, ...(size ? { size } : {}) }];
     });
     setSelectedProduct(null);
   };
@@ -221,6 +231,19 @@ function CatalogPage() {
                     <h3 className="mt-2 min-h-12 font-display text-lg font-bold leading-snug">
                       {product.name}
                     </h3>
+                    {requiresSize(product) && (
+                      <Select
+                        value={selectedSizes[product.id] ?? ""}
+                        onValueChange={(value) => setSelectedSizes((current) => ({ ...current, [product.id]: value as ClothingSize }))}
+                      >
+                        <SelectTrigger className="mt-3 w-full" aria-label={"Choose a size for " + product.name}>
+                          <SelectValue placeholder="Choose a size" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CLOTHING_SIZES.map((size) => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    )}
                     <div className="mt-3 flex items-center justify-between border-t pt-3">
                       <span className="text-xl font-bold">${Number(product.price).toFixed(2)}</span>
                       <div className="flex flex-wrap items-center gap-2">
@@ -228,6 +251,7 @@ function CatalogPage() {
                           variant="lime"
                           size="sm"
                           aria-label={"Add " + product.name + " to cart"}
+                          disabled={requiresSize(product) && !selectedSizes[product.id]}
                           onClick={() => addToCart(product)}
                         >
                           <ShoppingBag /> Add to cart
@@ -275,22 +299,37 @@ function CatalogPage() {
                   </p>
                   <p className="mt-3 text-sm text-muted-foreground">
                     {selectedAvailability > 0
-                      ? "Available at our Utah stores. Choose a location during pickup ordering."
-                      : "Not currently in stock. Check pickup options for the latest availability."}
+                      ? "In stock across our Utah stores. Add clothing in Small, Medium, or Large to your cart."
+                      : "Currently out of stock across our Utah stores."}
                   </p>
+                  {requiresSize(selectedProduct) && (
+                    <div className="mt-4">
+                      <p className="mb-2 text-sm font-medium">Choose a size</p>
+                      <Select
+                        value={selectedSizes[selectedProduct.id] ?? ""}
+                        onValueChange={(value) => setSelectedSizes((current) => ({ ...current, [selectedProduct.id]: value as ClothingSize }))}
+                      >
+                        <SelectTrigger aria-label={"Choose a size for " + selectedProduct.name}>
+                          <SelectValue placeholder="Select size" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CLOTHING_SIZES.map((size) => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setSelectedProduct(null)}>
                   Keep browsing
                 </Button>
-                <Button variant="outline" onClick={() => addToCart(selectedProduct)}>
+                <Button
+                  variant="lime"
+                  disabled={requiresSize(selectedProduct) && !selectedSizes[selectedProduct.id]}
+                  onClick={() => addToCart(selectedProduct)}
+                >
                   <ShoppingBag /> Add to cart
-                </Button>
-                <Button variant="lime" asChild>
-                  <Link to="/shop/pickup">
-                    Check pickup options <ArrowRight />
-                  </Link>
                 </Button>
               </DialogFooter>
             </>

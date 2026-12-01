@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 import { useStoreCart } from "@/lib/store-cart";
 
 export const Route = createFileRoute("/shop/cart")({
-  head: () => ({ meta: pageMeta("Your Cart — IER", "Review your IER outdoor gear before pickup.") }),
+  head: () => ({ meta: pageMeta("Your Cart — IER", "Review gear and clothing sizes in your IER shopping cart.") }),
   component: CartPage,
 });
 
@@ -18,15 +18,15 @@ function CartPage() {
   const products = catalog.data ?? [];
   const cartLines = lines.flatMap((line) => {
     const product = products.find((item) => item.id === line.product_id);
-    return product ? [{ product, quantity: line.quantity }] : [];
+    return product ? [{ product, quantity: line.quantity, size: line.size }] : [];
   });
   const subtotal = cartLines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
 
-  const changeQuantity = (productId: string, change: number) => {
+  const changeQuantity = (productId: string, change: number, size?: string) => {
     setLines((current) =>
       current
         .map((line) =>
-          line.product_id === productId
+          line.product_id === productId && line.size === size
             ? { ...line, quantity: line.quantity + change }
             : line,
         )
@@ -34,8 +34,8 @@ function CartPage() {
     );
   };
 
-  const remove = (productId: string) => {
-    setLines((current) => current.filter((line) => line.product_id !== productId));
+  const remove = (productId: string, size?: string) => {
+    setLines((current) => current.filter((line) => line.product_id !== productId || line.size !== size));
   };
 
   return (
@@ -56,23 +56,24 @@ function CartPage() {
       ) : (
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
           <section className="space-y-3" aria-label="Cart items">
-            {cartLines.map(({ product, quantity }) => {
+            {cartLines.map(({ product, quantity, size }) => {
               const stock = products
                 .filter((item) => item.id === product.id)
                 .reduce((sum, item) => sum + Number(item.quantity_available), 0);
               return (
-                <article key={product.id} className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-4">
+                <article key={product.id + ":" + (size ?? "standard")} className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card p-4">
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{product.category}</p>
                     <h2 className="mt-1 font-semibold">{product.name}</h2>
+                    {size && <p className="mt-1 text-sm font-medium">Size: {size}</p>}
                     <p className="mt-1 text-sm text-muted-foreground">{stock} available across our Utah stores</p>
                   </div>
                   <span className="font-semibold">{money(product.price)}</span>
                   <div className="flex items-center gap-2" aria-label={`Quantity: ${quantity}`}>
-                    <Button size="icon" variant="outline" aria-label={`Remove one ${product.name}`} onClick={() => changeQuantity(product.id, -1)}><Minus /></Button>
+                    <Button size="icon" variant="outline" aria-label={"Remove one " + product.name + (size ? " (" + size + ")" : "")} onClick={() => changeQuantity(product.id, -1, size)}><Minus /></Button>
                     <span className="w-7 text-center font-semibold">{quantity}</span>
-                    <Button size="icon" variant="outline" aria-label={`Add one ${product.name}`} onClick={() => changeQuantity(product.id, 1)}><Plus /></Button>
-                    <Button size="icon" variant="ghost" aria-label={`Remove ${product.name} from cart`} onClick={() => remove(product.id)}><Trash2 /></Button>
+                    <Button size="icon" variant="outline" aria-label={"Add one " + product.name + (size ? " (" + size + ")" : "")} onClick={() => changeQuantity(product.id, 1, size)}><Plus /></Button>
+                    <Button size="icon" variant="ghost" aria-label={"Remove " + product.name + (size ? " (" + size + ")" : "") + " from cart"} onClick={() => remove(product.id, size)}><Trash2 /></Button>
                   </div>
                 </article>
               );
@@ -84,9 +85,9 @@ function CartPage() {
             <CardContent className="space-y-4 p-6">
               <h2 className="font-display text-lg font-bold">Order summary</h2>
               <div className="flex justify-between text-sm text-muted-foreground"><span>Subtotal</span><span>{money(subtotal)}</span></div>
-              <p className="text-xs text-muted-foreground">Choose a store at pickup checkout. Any available quantity is reserved; backorders include an estimated availability date.</p>
+              <p className="rounded-lg border border-dashed bg-muted/30 p-3 text-xs text-muted-foreground">Checkout is not available yet. Your cart is saved on this device, including clothing sizes.</p>
               <Button variant="lime" size="xl" className="w-full" asChild>
-                <Link to="/shop/pickup">Continue to store pickup <ArrowRight /></Link>
+                <Link to="/shop">Continue shopping <ArrowRight /></Link>
               </Button>
             </CardContent>
           </Card>

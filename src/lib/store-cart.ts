@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 
+export type ClothingSize = "Small" | "Medium" | "Large";
+
 export interface StoreCartLine {
   product_id: string;
   quantity: number;
+  size?: ClothingSize;
 }
 
 const CART_KEY = "ier-store-cart";
@@ -17,7 +20,8 @@ function readCart(): StoreCartLine[] {
       (line): line is StoreCartLine =>
         typeof line?.product_id === "string" &&
         Number.isInteger(line?.quantity) &&
-        line.quantity > 0,
+        line.quantity > 0 &&
+        (line.size === undefined || line.size === "Small" || line.size === "Medium" || line.size === "Large"),
     );
   } catch {
     return [];

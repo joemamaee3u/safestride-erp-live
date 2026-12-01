@@ -1,10 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { MapPin, User, Compass, ShoppingBag } from "lucide-react";
+import { User, Compass, ShoppingBag } from "lucide-react";
 import { useStoreCart } from "@/lib/store-cart";
 
 const NAV = [
   { to: "/shop", label: "Shop" },
-  { to: "/shop/pickup", label: "Store pickup" },
   { to: "/shop/account", label: "Account" },
 ] as const;
 
@@ -34,13 +33,6 @@ export function ShopHeader() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1">
-          <Link
-            to="/shop/pickup"
-            className="flex size-10 items-center justify-center rounded-md hover:bg-navy-soft md:hidden"
-            aria-label="Store pickup"
-          >
-            <MapPin className="size-5" />
-          </Link>
           <Link
             to="/shop/cart"
             className="relative flex size-10 items-center justify-center rounded-md hover:bg-navy-soft"
