@@ -26,7 +26,60 @@ function SalesOrdersPage() {
       <Select value={product} onValueChange={setProduct}><SelectTrigger><SelectValue placeholder="Choose item"/></SelectTrigger><SelectContent>{d.products?.map(p=><SelectItem key={p.id} value={p.id}>{p.sku} · {p.name}</SelectItem>)}</SelectContent></Select>
       <Select value={customer} onValueChange={setCustomer}><SelectTrigger><SelectValue placeholder="Customer (optional)"/></SelectTrigger><SelectContent><SelectItem value="none">Walk-in / no profile</SelectItem>{d.customers?.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
       <Input aria-label="Quantity" type="number" min="1" value={qty} onChange={e=>setQty(e.target.value)}/><Button variant="outline" onClick={addLine} disabled={!product}><Plus/>Add item</Button><Button variant="lime" onClick={()=>void create()} disabled={!lines.length||place.isPending}><Plus/>Place order</Button></div>{lines.length>0&&<div className="mt-3 space-y-2">{lines.map(line=>{const p=d.products.find(x=>x.id===line.product_id);return <div key={line.product_id} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-sm"><span>{p?.sku} · {p?.name} × {line.quantity}</span><Button size="sm" variant="ghost" onClick={()=>setLines(lines.filter(x=>x.product_id!==line.product_id))}>Remove</Button></div>})}</div>}{place.error&&<p className="mt-2 text-sm text-destructive">{place.error.message}</p>}</section>
-    <DataTable columns={["Order","Date","Customer","Location","Status","Total","Backordered","Actions"]} empty={!d.orders?.length}>{d.orders?.map(o=>{const backordered=(o.lines??[]).reduce((sum:number,line:Obj)=>sum+Number(line.quantity_backordered??0),0);return <DataRow key={o.id} values={[<strong>#{o.order_number}</strong>,shortDate(o.placed_at),o.customer_name??"Walk-in",o.location_name,<span className="capitalize">{o.status?.replaceAll("_"," ")}</span>,money(o.total),backordered?`${backordered} units`+(o.lines?.find((line:Obj)=>line.estimated_available_date)?.estimated_available_date?` · ETA ${shortDate(o.lines.find((line:Obj)=>line.estimated_available_date).estimated_available_date)}`:""):"—",o.status==="order_placed"?<div className="flex gap-2"><Button size="sm" variant="lime" onClick={()=>void fulfill.mutateAsync({p_order_id:o.id})}><PackageCheck/>Fulfill</Button><Button size="sm" variant="outline" onClick={()=>void cancel.mutateAsync({p_order_id:o.id})}><XCircle/>Cancel</Button></div>:o.status==="fulfilled"?<Button size="sm" variant="outline" onClick={()=>void close.mutateAsync({p_order_id:o.id})}><CheckCircle2/>Close</Button>:"—"]}/>})}</DataTable>
+    <DataTable columns={["Order", "Date", "Customer", "Location", "Status", "Items", "Total", "Backordered", "Actions"]} empty={!d.orders?.length}>
+      {d.orders?.map((o) => {
+        const orderLines = (o.lines ?? []) as Obj[];
+        const backordered = orderLines.reduce((sum: number, line: Obj) => sum + Number(line.quantity_backordered ?? 0), 0);
+        const eta = orderLines.find((line: Obj) => line.estimated_available_date)?.estimated_available_date;
+        return (
+          <DataRow
+            key={o.id}
+            values={[
+              <strong>#{o.order_number}</strong>,
+              shortDate(o.placed_at),
+              o.customer_name ?? "Walk-in",
+              o.location_name,
+              <span className="capitalize">{o.status?.replaceAll("_", " ")}</span>,
+              orderLines.length > 0 ? (
+                <details className="max-w-xs">
+                  <summary className="cursor-pointer whitespace-nowrap font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {orderLines.length} {orderLines.length === 1 ? "item" : "items"}
+                  </summary>
+                  <ul className="mt-2 min-w-56 space-y-2 rounded-md border bg-card p-2 text-sm shadow-sm">
+                    {orderLines.map((line: Obj, index: number) => (
+                      <li key={String(line.id ?? line.product_id ?? index)} className="flex justify-between gap-3">
+                        <span className="min-w-0">
+                          <strong>{String(line.sku ?? "")}</strong> · {String(line.product_name ?? "")}
+                        </span>
+                        <span className="shrink-0">× {Number(line.quantity ?? 0)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : "—",
+              money(o.total),
+              backordered
+                ? `${backordered} units${eta ? ` · ETA ${shortDate(eta)}` : ""}`
+                : "—",
+              o.status === "order_placed" ? (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="lime" onClick={() => void fulfill.mutateAsync({ p_order_id: o.id })}>
+                    <PackageCheck /> Fulfill
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => void cancel.mutateAsync({ p_order_id: o.id })}>
+                    <XCircle /> Cancel
+                  </Button>
+                </div>
+              ) : o.status === "fulfilled" ? (
+                <Button size="sm" variant="outline" onClick={() => void close.mutateAsync({ p_order_id: o.id })}>
+                  <CheckCircle2 /> Close
+                </Button>
+              ) : "—",
+            ]}
+          />
+        );
+      })}
+    </DataTable>
     {!d.orders?.length&&<EmptyRows>No sales orders yet. New orders reserve sellable stock and mark any shortfall as a backorder.</EmptyRows>}
   </>;
 }

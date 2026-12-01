@@ -45,7 +45,7 @@ function PosPage() {
   if (query.isPending) return <LoadingState />;
   if (query.error) return <ErrorState error={query.error} />;
   const data = query.data ?? { products:[],inventory:[],customers:[],receipts:[],bom:[],tax_rate:0.0825 };
-  const saleProducts=data.products.filter((p)=>String(p["category"]??"")!=="Components");
+  const saleProducts=data.products;
   const productId = (p:Obj) => String(p["id"] ?? p["product_id"] ?? "");
   const stockFor = (p:Obj) => data.inventory.filter((r)=>String(r["product_id"])===productId(p));
   const available = (p:Obj) => {
@@ -65,7 +65,7 @@ function PosPage() {
     const q=search.trim().toLowerCase();
     const matches=!q || [p["sku"],p["name"],p["barcode"]].some((x)=>String(x??"").toLowerCase().includes(q));
     return matches && (category==="All" || String(p["category"]??"Other")===category);
-  }).slice(0,24);
+  });
   const lines=Object.values(cart);
   const subtotal=lines.reduce((sum,line)=>sum+Number(line.product["price"]??0)*line.quantity,0);
   const discountAmount=subtotal*Math.max(0,Math.min(100,Number(discount)||0))/100;
@@ -124,8 +124,55 @@ function PosPage() {
         </CardContent>
       </Card>
     </div>
-    <SectionCard title="Recent receipts" description="Receipt history is live and tied to inventory and financial reporting">
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{data.receipts.slice(0,8).map((r)=><div key={String(r["id"])} className="rounded-lg border p-3"><div className="flex justify-between gap-2"><span className="font-semibold">#{r["receipt_number"]}</span><Badge variant="secondary">{String(r["source"])}</Badge></div><p className="mt-2 font-display text-lg font-bold">{money(r["total"])}</p><p className="text-xs text-muted-foreground">{shortDate(r["created_at"])}</p></div>)}</div>
+    <SectionCard title="Recent receipts" description="Open a receipt to review the products sold, discount, tax, and total">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {data.receipts.slice(0, 8).map((r) => {
+          const receiptLines = Array.isArray(r["lines"]) ? (r["lines"] as Obj[]) : [];
+          return (
+            <details key={String(r["id"])} className="rounded-lg border p-3">
+              <summary className="cursor-pointer rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-semibold">#{String(r["receipt_number"])}</span>
+                  <Badge variant="secondary">{String(r["source"])}</Badge>
+                </div>
+                <p className="mt-2 font-display text-lg font-bold">{money(r["total"])}</p>
+                <p className="text-xs text-muted-foreground">{shortDate(r["created_at"])} · View receipt details</p>
+              </summary>
+              <div className="mt-3 space-y-3 border-t pt-3">
+                <dl className="space-y-1.5 text-sm">
+                  <Line label="Subtotal" value={money(r["subtotal"])} />
+                  <Line label="Discount" value={money(-Number(r["discount"] ?? 0))} />
+                  <Line label="Tax" value={money(r["tax"])} />
+                  <div className="flex justify-between border-t pt-2 font-semibold">
+                    <dt>Total</dt>
+                    <dd>{money(r["total"])}</dd>
+                  </div>
+                </dl>
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Items sold</p>
+                  {receiptLines.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No line items were recorded.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {receiptLines.map((line, index) => (
+                        <li key={String(line["sku"] ?? index)} className="flex items-start justify-between gap-3 text-sm">
+                          <div className="min-w-0">
+                            <p className="font-medium">{String(line["sku"])} · {String(line["name"])}</p>
+                            <p className="text-muted-foreground">{Number(line["quantity"] ?? 0)} × {money(line["unit_price"])}</p>
+                          </div>
+                          <span className="shrink-0 font-medium">
+                            {money(Number(line["quantity"] ?? 0) * Number(line["unit_price"] ?? 0))}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </details>
+          );
+        })}
+      </div>
     </SectionCard>
   </>;
 }
