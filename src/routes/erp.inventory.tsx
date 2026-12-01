@@ -49,7 +49,7 @@ function InventoryPage() {
     if(locationId!=="all"&&String(r["location_id"])!==locationId)return false;
     const q=search.trim().toLowerCase();return !q||[r["sku"],r["product_name"],r["barcode"]].some((v)=>String(v??"").toLowerCase().includes(q));
   });
-  const backorders=(ordersQuery.data?.orders??[]).flatMap((order)=>((order["lines"] as Obj[]|undefined)??[])
+  const backorders=(ordersQuery.data?.orders??[]).filter((order)=>order["status"]==="order_placed").flatMap((order)=>((order["lines"] as Obj[]|undefined)??[])
     .filter((line)=>Number(line["quantity_backordered"]??0)>0)
     .map((line)=>({order,line,customer:String(order["customer_name"]??"Pickup customer")})));
   const submitAdjustment=async()=>{
@@ -111,3 +111,4 @@ function InventoryPage() {
 function InventoryMetric({label,value}:{label:string;value:string}){return <Card><CardContent className="p-4"><p className="text-xs font-medium uppercase text-muted-foreground">{label}</p><p className="mt-1 font-display text-2xl font-bold">{value}</p></CardContent></Card>}
 function FieldSelect({label,value,onChange,placeholder,options}:{label:string;value:string;onChange:(value:string)=>void;placeholder:string;options:{value:string;label:string}[]}){return <div className="space-y-2"><Label>{label}</Label><Select value={value} onValueChange={onChange}><SelectTrigger><SelectValue placeholder={placeholder}/></SelectTrigger><SelectContent>{options.map((option)=><SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>}
 function money(value:unknown){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(Number(value??0));}
+

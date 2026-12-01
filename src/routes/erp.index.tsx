@@ -78,7 +78,7 @@ function Dashboard() {
         </SectionCard>
         <SectionCard title="Replenishment watch" description="Demand and supplier lead time drive these suggestions">
           {lowStock.length === 0 ? <EmptyRows>Nothing is below its reorder target.</EmptyRows> : <DataTable columns={["Item","Available","Order","Order by"]}>
-            {lowStock.map((item) => <DataRow key={String(item["product_id"])} values={[<span className="font-medium">{String(item["sku"])} · {String(item["product_name"])}</span>,String(Number(item["on_hand"])-Number(item["reserved"])),String(item["suggested_order_quantity"]),shortDate(item["order_by"])]} />)}
+            {lowStock.map((item) => <DataRow key={String(item["product_id"] ?? item["sku"])} values={[<span className="font-medium">{String(item["sku"])} · {String(item["product_name"])}</span>,String(item["available"] ?? (Number(item["on_hand"] ?? 0)-Number(item["reserved"] ?? 0))),String(item["suggested_order_quantity"]),shortDate(item["order_by"])]} />)}
           </DataTable>}
         </SectionCard>
       </div>
@@ -99,3 +99,4 @@ function Dashboard() {
 function Metric({label,value,hint,icon}:{label:string;value:string;hint:string;icon:React.ReactNode}) {
   return <Card className="shadow-card"><CardContent className="flex items-start justify-between gap-3 p-5"><div><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 font-display text-3xl font-bold">{value}</p><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div><div className="flex size-10 items-center justify-center rounded-lg bg-lime-soft text-lime-foreground">{icon}</div></CardContent></Card>;
 }
+
