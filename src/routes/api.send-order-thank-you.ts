@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const COUPON_RECIPIENT = "boston21@byu.edu";
+const COUPON_RECIPIENT = "tmf43@byu.edu";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function json(data: Record<string, unknown>, status = 200) {
@@ -105,4 +105,5 @@ export const Route = createFileRoute("/api/send-order-thank-you")({
     },
   },
 });
+
 
