@@ -25,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useStorefrontCatalog, type ErpProduct } from "@/lib/erp-api";
+import { useStoreLocations, useStorefrontCatalog, type ErpProduct } from "@/lib/erp-api";
 import { pageMeta } from "@/lib/seo";
 import { PRODUCT_CATEGORIES } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
@@ -101,9 +101,11 @@ function CatalogPage() {
   const [search, setSearch] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ErpProduct | null>(null);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, ClothingSize>>({});
-  const { setLines: setCartLines } = useStoreCart();
+  const { lines: cart, setLines: setCartLines, pickupLocationId, setPickupLocationId } = useStoreCart();
   const q = useStorefrontCatalog();
+  const locationsQuery = useStoreLocations();
   const products = q.data ?? [];
+  const stores = locationsQuery.data ?? [];
 
   const visible = useMemo(() => {
     const byId = new Map<string, ErpProduct[]>();
@@ -127,11 +129,19 @@ function CatalogPage() {
         .reduce((sum, product) => sum + Number(product.quantity_available), 0)
     : 0;
 
+  const productStockByLocation = (product: ErpProduct) => stores.map((store) => ({
+    store,
+    available: products
+      .filter((row) => row.id === product.id && row.location_id === store.id)
+      .reduce((sum, row) => sum + Number(row.quantity_available ?? 0), 0),
+  }));
+  const selectedStoreInventory = selectedProduct ? productStockByLocation(selectedProduct) : [];
   const requiresSize = (product: ErpProduct) => product.category.toLowerCase() === "clothing";
 
-  const addToCart = (product: ErpProduct) => {
+  const addToCart = (product: ErpProduct, locationId: string) => {
     const size = requiresSize(product) ? selectedSizes[product.id] : undefined;
     if (requiresSize(product) && !size) return;
+    setPickupLocationId(locationId);
     setCartLines((current) => {
       const existing = current.find((line) => line.product_id === product.id && line.size === size);
       return existing
@@ -234,9 +244,8 @@ function CatalogPage() {
         ) : (
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {visible.map((product) => {
-              const available = products
-                .filter((row) => row.id === product.id)
-                .reduce((sum, row) => sum + Number(row.quantity_available), 0);
+              const storeInventory = productStockByLocation(product);
+              const available = storeInventory.reduce((sum, row) => sum + row.available, 0);
 
               return (
                 <article
@@ -274,26 +283,35 @@ function CatalogPage() {
                         </SelectContent>
                       </Select>
                     )}
+                    <div className="mt-3 rounded-xl bg-muted/30 p-3 text-sm">
+                      <p className="mb-1 font-semibold">Pickup inventory</p>
+                      {locationsQuery.isPending ? (
+                        <p className="text-muted-foreground">Loading store quantities…</p>
+                      ) : locationsQuery.error ? (
+                        <p className="text-destructive">Store quantities could not be loaded.</p>
+                      ) : storeInventory.length === 0 ? (
+                        <p className="text-muted-foreground">No pickup locations available.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {storeInventory.map(({ store, available: storeQty }) => (
+                            <li key={store.id} className="flex justify-between gap-3">
+                              <span>{store.name}</span>
+                              <span className="font-medium">{storeQty} available</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                     <div className="mt-3 flex items-center justify-between border-t pt-3">
                       <span className="text-xl font-bold">${Number(product.price).toFixed(2)}</span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant="lime"
-                          size="sm"
-                          aria-label={"Add " + product.name + " to cart"}
-                          disabled={requiresSize(product) && !selectedSizes[product.id]}
-                          onClick={() => addToCart(product)}
-                        >
-                          <ShoppingBag /> Add to cart
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setSelectedProduct(product)}
-                        >
-                          View item <ArrowRight />
-                        </Button>
-                      </div>
+                      <Button
+                        variant="lime"
+                        size="sm"
+                        aria-label={"Select " + product.name + " for pickup"}
+                        onClick={() => setSelectedProduct(product)}
+                      >
+                        <ShoppingBag /> Select for pickup
+                      </Button>
                     </div>
                   </div>
                 </article>
@@ -328,9 +346,7 @@ function CatalogPage() {
                     ${Number(selectedProduct.price).toFixed(2)}
                   </p>
                   <p className="mt-3 text-sm text-muted-foreground">
-                    {selectedAvailability > 0
-                      ? "In stock across our Utah stores. Add clothing in Small, Medium, or Large to your cart."
-                      : "Currently out of stock across our Utah stores."}
+                    {selectedAvailability} available across our stores. Choose a pickup location below. Any shortfall may be backordered.
                   </p>
                   {requiresSize(selectedProduct) && (
                     <div className="mt-4">
@@ -350,16 +366,48 @@ function CatalogPage() {
                   )}
                 </div>
               </div>
+              <div className="mt-5 space-y-3">
+                <div>
+                  <h3 className="font-semibold">Choose a pickup location</h3>
+                  <p className="text-sm text-muted-foreground">Selecting a store adds one item to your cart. Your whole order will use this pickup location.</p>
+                </div>
+                {locationsQuery.isPending ? (
+                  <LoadingState label="Loading pickup locations…" />
+                ) : locationsQuery.error ? (
+                  <ErrorState error={locationsQuery.error} />
+                ) : (
+                  <ul className="space-y-2">
+                    {selectedStoreInventory.map(({ store, available: storeQty }) => (
+                      <li key={store.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+                        <div>
+                          <p className="font-medium">{store.name}</p>
+                          {store.address && <p className="text-sm text-muted-foreground">{store.address}</p>}
+                          <p className={cn("text-sm font-semibold", storeQty > 0 ? "text-emerald-800" : "text-amber-800")}>
+                            {storeQty > 0 ? `${storeQty} available for pickup` : "0 available · may be backordered"}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="lime"
+                          size="sm"
+                          disabled={requiresSize(selectedProduct) && !selectedSizes[selectedProduct.id]}
+                          onClick={() => addToCart(selectedProduct, store.id)}
+                        >
+                          <ShoppingBag /> Select for pickup here
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {cart.length > 0 && pickupLocationId && (
+                  <p className="text-sm text-muted-foreground">
+                    Current cart pickup location: {stores.find((store) => store.id === pickupLocationId)?.name ?? "not set"}. Selecting a different store changes the location for the entire cart.
+                  </p>
+                )}
+              </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setSelectedProduct(null)}>
                   Keep browsing
-                </Button>
-                <Button
-                  variant="lime"
-                  disabled={requiresSize(selectedProduct) && !selectedSizes[selectedProduct.id]}
-                  onClick={() => addToCart(selectedProduct)}
-                >
-                  <ShoppingBag /> Add to cart
                 </Button>
               </DialogFooter>
             </>

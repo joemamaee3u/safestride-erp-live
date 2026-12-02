@@ -34,7 +34,7 @@ function CartPage() {
   const queryClient = useQueryClient();
   const catalog = useStorefrontCatalog();
   const locations = useStoreLocations();
-  const { lines, setLines } = useStoreCart();
+  const { lines, setLines, pickupLocationId, setPickupLocationId, pickupLocationReady } = useStoreCart();
   const products = catalog.data ?? [];
   const stores = locations.data ?? [];
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -76,8 +76,15 @@ function CartPage() {
   }, []);
 
   useEffect(() => {
-    if (!locationId && stores.length > 0) setLocationId(stores[0]!.id);
-  }, [locationId, stores]);
+    if (!pickupLocationReady || locationId || stores.length === 0) return;
+    const preferred = stores.find((store) => store.id === pickupLocationId) ?? stores[0]!;
+    setLocationId(preferred.id);
+  }, [pickupLocationReady, pickupLocationId, locationId, stores]);
+
+  const handlePickupLocationChange = (nextLocationId: string) => {
+    setLocationId(nextLocationId);
+    setPickupLocationId(nextLocationId);
+  };
 
   const cartLines = lines.flatMap((line) => {
     const product = products.find((item) => item.id === line.product_id);
@@ -341,7 +348,7 @@ function CartPage() {
                   <div className="space-y-1.5">
                     <Label htmlFor="pickup-location">Pickup location</Label>
                     {locations.isPending ? <LoadingState label="Loading stores…" /> : locations.error ? <ErrorState error={locations.error} /> : (
-                      <Select value={locationId} onValueChange={setLocationId}>
+                      <Select value={locationId} onValueChange={handlePickupLocationChange}>
                         <SelectTrigger id="pickup-location"><SelectValue placeholder="Choose a pickup store" /></SelectTrigger>
                         <SelectContent>{stores.map((store) => <SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent>
                       </Select>

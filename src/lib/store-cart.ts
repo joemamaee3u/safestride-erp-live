@@ -9,7 +9,13 @@ export interface StoreCartLine {
 }
 
 const CART_KEY = "ier-store-cart";
+const PICKUP_LOCATION_KEY = "ier-store-pickup-location";
 const CART_EVENT = "ier-store-cart-change";
+
+function readPickupLocationId() {
+  if (typeof window === "undefined") return "";
+  return window.localStorage.getItem(PICKUP_LOCATION_KEY) ?? "";
+}
 
 function readCart(): StoreCartLine[] {
   if (typeof window === "undefined") return [];
@@ -36,9 +42,15 @@ export function saveStoreCart(lines: StoreCartLine[]) {
 
 export function useStoreCart() {
   const [lines, setLinesState] = useState<StoreCartLine[]>([]);
+  const [pickupLocationId, setPickupLocationIdState] = useState("");
+  const [pickupLocationReady, setPickupLocationReady] = useState(false);
 
   useEffect(() => {
-    const sync = () => setLinesState(readCart());
+    const sync = () => {
+      setLinesState(readCart());
+      setPickupLocationIdState(readPickupLocationId());
+      setPickupLocationReady(true);
+    };
     sync();
     window.addEventListener(CART_EVENT, sync);
     window.addEventListener("storage", sync);
@@ -51,6 +63,12 @@ export function useStoreCart() {
   const setLines = (next: StoreCartLine[] | ((current: StoreCartLine[]) => StoreCartLine[])) => {
     saveStoreCart(typeof next === "function" ? next(readCart()) : next);
   };
+  const setPickupLocationId = (locationId: string) => {
+    if (typeof window === "undefined") return;
+    if (locationId) window.localStorage.setItem(PICKUP_LOCATION_KEY, locationId);
+    else window.localStorage.removeItem(PICKUP_LOCATION_KEY);
+    window.dispatchEvent(new Event(CART_EVENT));
+  };
 
-  return { lines, setLines };
+  return { lines, setLines, pickupLocationId, setPickupLocationId, pickupLocationReady };
 }
