@@ -10,19 +10,46 @@ import { Input } from "@/components/ui/input";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
 import { pageMeta } from "@/lib/seo";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/erp/sales-orders")({ head: () => ({ meta: pageMeta("Sales Orders — IER ERP", "Reserve stock, manage backorders, and fulfill customer orders.") }), component: SalesOrdersPage });
 type Obj = Record<string, any>;
 function SalesOrdersPage() {
   const q = useErpModule<{ orders: Obj[]; customers: Obj[]; products: Obj[]; locations: Obj[] }>("sales_orders");
   const { locationId } = useActiveLocation();
-  const [product, setProduct] = useState(""); const [productOpen, setProductOpen] = useState(false); const [qty, setQty] = useState("1"); const [customer, setCustomer] = useState("none"); const [lines,setLines]=useState<{product_id:string;quantity:number}[]>([]);
+  const [product, setProduct] = useState(""); const [productOpen, setProductOpen] = useState(false); const [qty, setQty] = useState("1"); const [customer, setCustomer] = useState("none"); const [lines,setLines]=useState<{product_id:string;quantity:number}[]>([]); const [fulfillingOrderId,setFulfillingOrderId]=useState<string|null>(null);
   const place = useErpAction("erp_place_sales_order"); const fulfill = useErpAction("erp_fulfill_sales_order"); const cancel = useErpAction("erp_cancel_sales_order"); const close = useErpAction("erp_close_sales_order");
   if (q.isPending) return <LoadingState/>; if (q.error) return <ErrorState error={q.error}/>;
   const d=q.data!; const loc=locationId==="all"?d.locations?.[0]?.id:locationId; const selectedProduct=d.products?.find(p=>p.id===product);
   const addLine=()=>{if(!product||Number(qty)<1)return;setLines(old=>{const found=old.find(x=>x.product_id===product);return found?old.map(x=>x.product_id===product?{...x,quantity:x.quantity+Number(qty)}:x):[...old,{product_id:product,quantity:Number(qty)}]});setProduct("");setQty("1");};
   const create=async()=>{if(!lines.length||!loc)return; await place.mutateAsync({p_location_id:loc,p_customer_id:customer==="none"?null:customer,p_channel:"staff",p_lines:lines});setLines([]);};
+  const fulfillOrder=async(orderId:string)=>{
+    setFulfillingOrderId(orderId);
+    try{
+      await fulfill.mutateAsync({p_order_id:orderId});
+      try{
+        const {data}=await supabase.auth.getSession();
+        const token=data.session?.access_token;
+        if(!token)throw new Error("Staff session expired. Sign in again.");
+        const response=await fetch("/api/send-order-thank-you",{
+          method:"POST",
+          headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
+          body:JSON.stringify({orderId}),
+        });
+        const result=await response.json().catch(()=>null) as {error?:string}|null;
+        if(!response.ok)throw new Error(result?.error??"Coupon email could not be sent.");
+        toast.success("Order fulfilled and thank-you coupon emailed");
+      }catch(error){
+        toast.warning(`Order fulfilled, but the coupon email was not sent: ${error instanceof Error?error.message:"Unknown email error"}`);
+      }
+    }catch{
+      // useErpAction already shows the fulfillment error toast.
+    }finally{
+      setFulfillingOrderId(null);
+    }
+  };
   return <><PageHeader icon={ClipboardList} title="Sales Orders" description="Reserve available items, surface backorders with estimated dates, and fulfill when stock is ready."/>
     <section className="rounded-xl border bg-card p-4"><h2 className="mb-3 font-semibold">Create a sales order</h2><div className="grid gap-3 md:grid-cols-[minmax(240px,2fr)_minmax(180px,1.5fr)_100px_auto_auto]">
       <Popover open={productOpen} onOpenChange={setProductOpen}>
@@ -88,8 +115,8 @@ function SalesOrdersPage() {
                 : "—",
               o.status === "order_placed" ? (
                 <div className="flex gap-2">
-                  <Button size="sm" variant="lime" onClick={() => void fulfill.mutateAsync({ p_order_id: o.id })}>
-                    <PackageCheck /> Fulfill
+                  <Button size="sm" variant="lime" disabled={fulfillingOrderId!==null} onClick={() => void fulfillOrder(String(o.id))}>
+                    <PackageCheck /> {fulfillingOrderId===String(o.id)?"Fulfilling…":"Fulfill"}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => void cancel.mutateAsync({ p_order_id: o.id })}>
                     <XCircle /> Cancel
@@ -108,3 +135,4 @@ function SalesOrdersPage() {
     {!d.orders?.length&&<EmptyRows>No sales orders yet. New orders reserve sellable stock and mark any shortfall as a backorder.</EmptyRows>}
   </>;
 }
+

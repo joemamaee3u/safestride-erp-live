@@ -50,3 +50,12 @@ Open the local address printed by the development server. Staff pages are under 
 - Demo sales history is labeled `demo_history` and does not change current on-hand inventory.
 - If Supabase has email confirmation enabled, a newly created account may need confirmation before it can sign in.
 - The product barcodes are numeric and the label page prints them as Code 39. Use a barcode reader that supports Code 39.
+
+## Thank-you coupon email
+
+Completed sales orders send one coupon email after **Fulfill** succeeds. The message goes to `boston21@byu.edu`, uses the subject **Thanks for shopping with us!**, and embeds `public/ier-lindt-promo-email.jpg` beneath the line **A little treat for the trail...**.
+
+Create a Resend API key and add it to the Vercel project as `RESEND_API_KEY` for Production. Initial testing uses `IER Outdoor Gear <onboarding@resend.dev>`; Resend permits that sender to deliver to the email address associated with the Resend account. For other recipients, verify a sending domain and optionally add its full sender value as `RESEND_FROM_EMAIL`.
+
+The email endpoint verifies the caller's Supabase staff account and the fulfilled order before sending. It uses the sales order ID as a Resend idempotency key so a retry does not create a duplicate message.
+
