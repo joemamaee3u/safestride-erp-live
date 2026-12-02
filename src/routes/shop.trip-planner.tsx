@@ -43,7 +43,7 @@ export const Route = createFileRoute("/shop/trip-planner")({
 });
 
 const GROUPS: TripRecommendationGroup[] = ["Essentials", "Camp setup", "Destination extras"];
-const EXAMPLE_DESTINATIONS = ["Moab desert", "Rocky Mountain trail", "Olympic forest basecamp"];
+const TRIP_ENVIRONMENTS = ["Desert", "Mountain", "Arctic", "Forest", "Beach", "Basecamp"];
 
 function TripPlannerPage() {
   const catalog = useStorefrontCatalog();
@@ -145,7 +145,7 @@ function TripPlannerPage() {
           <Card className="border-white/15 bg-card shadow-2xl">
             <CardContent className="p-5 sm:p-7">
               <div className="mb-6">
-                <p className="text-sm font-semibold uppercase tracking-[.16em] text-lime-foreground">
+                <p className="text-sm font-semibold uppercase tracking-[.16em] text-navy">
                   Plan your trip
                 </p>
                 <h2 className="mt-1 text-2xl font-bold">Tell us the basics</h2>
@@ -187,25 +187,25 @@ function TripPlannerPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="trip-destination" className="flex items-center gap-2">
-                    <MapPin className="size-4" /> Destination
+                    <MapPin className="size-4" /> Trip environment
                   </Label>
                   <Input
                     id="trip-destination"
-                    placeholder="e.g. Moab desert or Olympic forest"
+                    placeholder="Choose an environment or describe your own"
                     autoComplete="off"
                     required
                     value={destination}
                     onChange={(event) => setDestination(event.target.value)}
                   />
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {EXAMPLE_DESTINATIONS.map((example) => (
+                    {TRIP_ENVIRONMENTS.map((environment) => (
                       <button
-                        key={example}
+                        key={environment}
                         type="button"
-                        onClick={() => setDestination(example)}
+                        onClick={() => setDestination(environment)}
                         className="rounded-full border bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:border-lime hover:bg-lime-soft"
                       >
-                        {example}
+                        {environment}
                       </button>
                     ))}
                   </div>
@@ -356,7 +356,7 @@ function PlanResults({
                       <div className="p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="text-xs font-semibold uppercase tracking-[.12em] text-lime-foreground">
+                            <p className="text-xs font-semibold uppercase tracking-[.12em] text-navy">
                               {item.product.category}
                             </p>
                             <h4 className="mt-1 font-display text-lg font-bold leading-snug">
@@ -450,4 +450,5 @@ function PlanResults({
     </div>
   );
 }
+
 

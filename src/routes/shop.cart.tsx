@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { erpRpc, useStoreLocations, useStorefrontCatalog } from "@/lib/erp-api";
+import { broadcastErpRefresh, erpRpc, useStoreLocations, useStorefrontCatalog } from "@/lib/erp-api";
 import { pageMeta } from "@/lib/seo";
 import { useStoreCart } from "@/lib/store-cart";
 import { supabase } from "@/integrations/supabase/client";
@@ -216,6 +216,7 @@ function CartPage() {
         lines: cartLines.map(({ product, quantity, size }) => ({ name: product.name, quantity, size })),
       });
       setLines([]);
+      broadcastErpRefresh();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["erp"] }),
         queryClient.invalidateQueries({ queryKey: ["storefront"] }),
@@ -372,4 +373,5 @@ function CartPage() {
     </div>
   );
 }
+
 

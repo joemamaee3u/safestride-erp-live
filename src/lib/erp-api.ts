@@ -31,11 +31,25 @@ export function useErpAction<T = unknown>(functionName: string) {
   return useMutation<T, Error, Record<string, unknown>>({
     mutationFn: (args) => erpRpc<T>(functionName, args),
     onSuccess: async () => {
+      broadcastErpRefresh();
       await queryClient.invalidateQueries({ queryKey: ["erp"] });
       await queryClient.invalidateQueries({ queryKey: ["storefront"] });
       toast.success("Saved to IER ERP");
     },
     onError: (error) => toast.error(error.message),
+  });
+}
+
+const ERP_REFRESH_CHANNEL = "ier-erp-live-refresh";
+
+let erpRefreshChannel: ReturnType<typeof supabase.channel> | null = null;
+
+export function broadcastErpRefresh() {
+  if (!erpRefreshChannel) return;
+  void erpRefreshChannel.send({
+    type: "broadcast",
+    event: "refresh",
+    payload: { changedAt: new Date().toISOString() },
   });
 }
 
@@ -47,7 +61,8 @@ export function useErpRealtime() {
       void queryClient.invalidateQueries({ queryKey: ["storefront"] });
     };
     const channel = supabase
-      .channel("stridesafe-erp-live")
+      .channel(ERP_REFRESH_CHANNEL, { config: { broadcast: { self: false } } })
+      .on("broadcast", { event: "refresh" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "inventory_balances" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "inventory_movements" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "pos_sales" }, refresh)
@@ -63,7 +78,9 @@ export function useErpRealtime() {
       .on("postgres_changes", { event: "*", schema: "public", table: "erp_supplier_products" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "erp_system_settings" }, refresh)
       .subscribe();
+    erpRefreshChannel = channel;
     return () => {
+      if (erpRefreshChannel === channel) erpRefreshChannel = null;
       void supabase.removeChannel(channel);
     };
   }, [queryClient]);
@@ -111,7 +128,8 @@ export function useStorefrontCatalog() {
       })) as ErpProduct[];
     },
     staleTime: 10_000,
-    refetchInterval: 15_000,
+    // Live broadcasts refresh connected browsers immediately. Polling remains as a short safety net.
+    refetchInterval: 5_000,
   });
 }
 
@@ -122,3 +140,4 @@ export function useStoreLocations() {
     staleTime: 60_000,
   });
 }
+

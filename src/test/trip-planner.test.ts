@@ -69,6 +69,9 @@ describe("trip planner", () => {
       rugged: true,
     });
     expect(detectTripConditions("Moab DESERT canyon")).toMatchObject({ hot: true, rugged: true });
+    expect(detectTripConditions("Arctic")).toMatchObject({ cold: true });
+    expect(detectTripConditions("Beach")).toMatchObject({ hot: true, wet: true });
+    expect(detectTripConditions("Forest")).toMatchObject({ wet: true });
   });
 
   it("keeps a one-day trip focused on essentials", () => {
@@ -143,4 +146,5 @@ describe("trip planner", () => {
     ).toThrow(/Destination/);
   });
 });
+
 

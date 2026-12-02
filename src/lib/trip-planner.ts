@@ -48,9 +48,9 @@ interface CatalogProduct {
 }
 
 const DESTINATION_PATTERNS = {
-  hot: /\b(desert|moab|zion|canyon|arizona|nevada|hot|mesa|red rock)\b/i,
-  cold: /\b(mountain|alpine|winter|snow|cold|uinta|rocky|glacier|high elevation)\b/i,
-  wet: /\b(coast|rain|rainy|forest|olympic|pacific|wet|lake|waterfall)\b/i,
+  hot: /\b(desert|beach|tropical|moab|zion|canyon|arizona|nevada|hot|mesa|red rock)\b/i,
+  cold: /\b(arctic|polar|tundra|mountain|alpine|winter|snow|cold|uinta|rocky|glacier|high elevation)\b/i,
+  wet: /\b(beach|coast|rain|rainy|forest|olympic|pacific|wet|lake|waterfall)\b/i,
   rugged: /\b(mountain|trail|backpack|backpacking|hike|hiking|alpine|canyon|rocky|wilderness)\b/i,
   basecamp: /\b(basecamp|base camp|campground|car camp|car camping|cabin|festival|lake)\b/i,
 } as const;
@@ -310,4 +310,5 @@ export function buildTripPlan(catalogRows: ErpProduct[], profile: TripProfile): 
     estimatedTotal: result.reduce((sum, recommendation) => sum + recommendation.estimatedPrice, 0),
   };
 }
+
 
