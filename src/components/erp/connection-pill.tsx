@@ -7,17 +7,18 @@ export function ConnectionPill({ className }: { className?: string }) {
     <Link
       to="/erp/settings"
       className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted",
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         isDatabaseConfigured
-          ? "border-lime bg-lime-soft text-lime-foreground"
-          : "border-warning/50 bg-warning-soft text-warning-foreground",
+          ? "border-emerald-800 bg-emerald-800 text-white hover:bg-emerald-900"
+          : "border-rose-800 bg-rose-800 text-white hover:bg-rose-900",
         className,
       )}
     >
       <span
-        className={cn("size-2 rounded-full", isDatabaseConfigured ? "bg-lime" : "bg-warning")}
+        className="size-2 rounded-full bg-white"
       />
       {isDatabaseConfigured ? "Database configured" : "Database not connected"}
     </Link>
   );
 }
+

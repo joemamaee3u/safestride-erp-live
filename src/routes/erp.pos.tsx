@@ -123,7 +123,7 @@ function PosPage() {
         <div className="flex flex-wrap gap-2">{categories.map((c)=><Button key={c} size="sm" variant={category===c?"default":"outline"} onClick={()=>setCategory(c)}>{c}</Button>)}</div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((p)=><button key={productId(p)} type="button" onClick={()=>add(p)} disabled={!isRetailLocation} className="rounded-xl border bg-card p-4 text-left shadow-card transition hover:border-lime hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-50">
-            <div className="flex items-start justify-between gap-2"><div><p className="text-xs font-semibold text-muted-foreground">{String(p["sku"])}</p><p className="mt-1 font-semibold">{String(p["name"])}</p></div><Badge variant={available(p)>0?"lime":"muted"}>{available(p)>0?`${available(p)} available`:"0 available · order allowed"}</Badge></div>
+            <div className="flex items-start justify-between gap-2"><div><p className="text-xs font-semibold text-muted-foreground">{String(p["sku"])}</p><p className="mt-1 font-semibold">{String(p["name"])}</p></div><Badge variant="outline" className={available(p)>0?"border-emerald-700 bg-emerald-700 text-white":"border-slate-300 bg-slate-100 text-slate-900"}>{available(p)>0?`${available(p)} in stock`:"0 available · order allowed"}</Badge></div>
             <div className="mt-4 flex items-center justify-between"><span className="font-display text-lg font-bold">{money(p["price"])}</span><span className="text-xs text-muted-foreground">{String(p["category"]??"Gear")}</span></div>
           </button>)}
         </div>
