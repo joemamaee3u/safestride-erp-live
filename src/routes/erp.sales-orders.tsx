@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ClipboardList, PackageCheck, Plus, Search, XCircle, CheckCircle2 } from "lucide-react";
+import { Check, CheckCircle2, ChevronsUpDown, ClipboardList, PackageCheck, Plus, XCircle } from "lucide-react";
 import { PageHeader } from "@/components/erp/page-parts";
 import { DataRow, DataTable, EmptyRows, ErrorState, LoadingState, money, shortDate } from "@/components/erp/data-state";
 import { useActiveLocation } from "@/components/erp/location-context";
 import { useErpAction, useErpModule } from "@/lib/erp-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { pageMeta } from "@/lib/seo";
 
@@ -15,15 +17,38 @@ type Obj = Record<string, any>;
 function SalesOrdersPage() {
   const q = useErpModule<{ orders: Obj[]; customers: Obj[]; products: Obj[]; locations: Obj[] }>("sales_orders");
   const { locationId } = useActiveLocation();
-  const [product, setProduct] = useState(""); const [productSearch, setProductSearch] = useState(""); const [qty, setQty] = useState("1"); const [customer, setCustomer] = useState("none"); const [lines,setLines]=useState<{product_id:string;quantity:number}[]>([]);
+  const [product, setProduct] = useState(""); const [productOpen, setProductOpen] = useState(false); const [qty, setQty] = useState("1"); const [customer, setCustomer] = useState("none"); const [lines,setLines]=useState<{product_id:string;quantity:number}[]>([]);
   const place = useErpAction("erp_place_sales_order"); const fulfill = useErpAction("erp_fulfill_sales_order"); const cancel = useErpAction("erp_cancel_sales_order"); const close = useErpAction("erp_close_sales_order");
   if (q.isPending) return <LoadingState/>; if (q.error) return <ErrorState error={q.error}/>;
-  const d=q.data!; const loc=locationId==="all"?d.locations?.[0]?.id:locationId; const normalizedProductSearch=productSearch.trim().toLowerCase(); const filteredProducts=(d.products??[]).filter(p=>!normalizedProductSearch||[p.sku,p.name,p.barcode].some(value=>String(value??"").toLowerCase().includes(normalizedProductSearch)));
-  const addLine=()=>{if(!product||Number(qty)<1)return;setLines(old=>{const found=old.find(x=>x.product_id===product);return found?old.map(x=>x.product_id===product?{...x,quantity:x.quantity+Number(qty)}:x):[...old,{product_id:product,quantity:Number(qty)}]});setProduct("");setProductSearch("");setQty("1");};
+  const d=q.data!; const loc=locationId==="all"?d.locations?.[0]?.id:locationId; const selectedProduct=d.products?.find(p=>p.id===product);
+  const addLine=()=>{if(!product||Number(qty)<1)return;setLines(old=>{const found=old.find(x=>x.product_id===product);return found?old.map(x=>x.product_id===product?{...x,quantity:x.quantity+Number(qty)}:x):[...old,{product_id:product,quantity:Number(qty)}]});setProduct("");setQty("1");};
   const create=async()=>{if(!lines.length||!loc)return; await place.mutateAsync({p_location_id:loc,p_customer_id:customer==="none"?null:customer,p_channel:"staff",p_lines:lines});setLines([]);};
   return <><PageHeader icon={ClipboardList} title="Sales Orders" description="Reserve available items, surface backorders with estimated dates, and fulfill when stock is ready."/>
-    <section className="rounded-xl border bg-card p-4"><h2 className="mb-3 font-semibold">Create a sales order</h2><div className="grid gap-3 md:grid-cols-[minmax(180px,1.2fr)_minmax(220px,1.5fr)_minmax(180px,1.2fr)_100px_auto_auto]">
-      <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><Input className="pl-9" aria-label="Search sales order products" placeholder="Search name, SKU, or barcode" value={productSearch} onChange={e=>setProductSearch(e.target.value)}/></div><Select value={product} onValueChange={setProduct}><SelectTrigger><SelectValue placeholder="Choose item"/></SelectTrigger><SelectContent>{filteredProducts.length?filteredProducts.map(p=><SelectItem key={p.id} value={p.id}>{p.sku} · {p.name}</SelectItem>):<SelectItem value="__no_match" disabled>No matching products</SelectItem>}</SelectContent></Select>
+    <section className="rounded-xl border bg-card p-4"><h2 className="mb-3 font-semibold">Create a sales order</h2><div className="grid gap-3 md:grid-cols-[minmax(240px,2fr)_minmax(180px,1.5fr)_100px_auto_auto]">
+      <Popover open={productOpen} onOpenChange={setProductOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" role="combobox" aria-expanded={productOpen} aria-label="Choose a sales order product" className="w-full justify-between font-normal">
+            {selectedProduct ? `${selectedProduct.sku} · ${selectedProduct.name}` : "Choose item"}
+            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+          <Command>
+            <CommandInput autoFocus placeholder="Search name, SKU, or barcode..." />
+            <CommandList>
+              <CommandEmpty>No matching products.</CommandEmpty>
+              <CommandGroup>
+                {(d.products ?? []).map((p) => (
+                  <CommandItem key={p.id} value={`${p.sku} ${p.name} ${p.barcode ?? ""}`} onSelect={() => { setProduct(p.id); setProductOpen(false); }}>
+                    <Check className={`mr-2 size-4 ${product === p.id ? "opacity-100" : "opacity-0"}`} />
+                    <span>{p.sku} · {p.name}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
       <Select value={customer} onValueChange={setCustomer}><SelectTrigger><SelectValue placeholder="Customer (optional)"/></SelectTrigger><SelectContent><SelectItem value="none">Walk-in / no profile</SelectItem>{d.customers?.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
       <Input aria-label="Quantity" type="number" min="1" value={qty} onChange={e=>setQty(e.target.value)}/><Button variant="outline" onClick={addLine} disabled={!product}><Plus/>Add item</Button><Button variant="lime" onClick={()=>void create()} disabled={!lines.length||place.isPending}><Plus/>Place order</Button></div>{lines.length>0&&<div className="mt-3 space-y-2">{lines.map(line=>{const p=d.products.find(x=>x.id===line.product_id);return <div key={line.product_id} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-sm"><span>{p?.sku} · {p?.name} × {line.quantity}</span><Button size="sm" variant="ghost" onClick={()=>setLines(lines.filter(x=>x.product_id!==line.product_id))}>Remove</Button></div>})}</div>}{place.error&&<p className="mt-2 text-sm text-destructive">{place.error.message}</p>}</section>
     <DataTable columns={["Order", "Date", "Customer", "Location", "Status", "Items", "Total", "Backordered", "Actions"]} empty={!d.orders?.length}>
