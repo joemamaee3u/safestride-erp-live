@@ -32,10 +32,10 @@ function SalesOrdersPage() {
             <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start" side="bottom" sideOffset={6} avoidCollisions={false}>
           <Command>
             <CommandInput autoFocus placeholder="Search name, SKU, or barcode..." />
-            <CommandList>
+            <CommandList className="max-h-[min(18rem,50dvh)]">
               <CommandEmpty>No matching products.</CommandEmpty>
               <CommandGroup>
                 {(d.products ?? []).map((p) => (
