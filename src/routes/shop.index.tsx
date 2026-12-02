@@ -3,6 +3,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Search, Shirt, ShoppingBag } from "lucide-react";
 import heroImg from "@/assets/ier-camping-hero.png";
 import productSheet from "@/assets/ier-product-contact-sheet.png";
+import ridgecrestTentImg from "@/assets/ier-product-ier-309.jpg";
+import summitPackImg from "@/assets/ier-product-ier-310.jpg";
+import driftwoodBagImg from "@/assets/ier-product-ier-311.jpg";
+import cloudrestPadImg from "@/assets/ier-product-ier-312.jpg";
+import emberliteStoveImg from "@/assets/ier-product-ier-313.jpg";
+import graniteCookwareImg from "@/assets/ier-product-ier-314.jpg";
+import clearflowFilterImg from "@/assets/ier-product-ier-315.jpg";
+import traverseMugImg from "@/assets/ier-product-ier-316.jpg";
+import beaconLanternImg from "@/assets/ier-product-ier-317.jpg";
+import trailhavenChairImg from "@/assets/ier-product-ier-318.jpg";
+import alpineTarpImg from "@/assets/ier-product-ier-319.jpg";
 import { LoadingState, ErrorState } from "@/components/erp/data-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,7 +58,26 @@ const PRODUCT_PHOTO_INDEX: Record<string, number> = {
   "IER-308": 13,
 };
 
+const PRODUCT_PHOTOS: Record<string, string> = {
+  "IER-309": ridgecrestTentImg,
+  "IER-310": summitPackImg,
+  "IER-311": driftwoodBagImg,
+  "IER-312": cloudrestPadImg,
+  "IER-313": emberliteStoveImg,
+  "IER-314": graniteCookwareImg,
+  "IER-315": clearflowFilterImg,
+  "IER-316": traverseMugImg,
+  "IER-317": beaconLanternImg,
+  "IER-318": trailhavenChairImg,
+  "IER-319": alpineTarpImg,
+};
+
 function ProductPhoto({ product, className }: { product: ErpProduct; className?: string }) {
+  const photo = PRODUCT_PHOTOS[product.sku];
+  if (photo) {
+    return <img src={photo} alt={product.name} className={cn("h-full w-full object-cover", className)} />;
+  }
+
   const index = PRODUCT_PHOTO_INDEX[product.sku] ?? 12;
   const column = index % 4;
   const row = Math.floor(index / 4);
@@ -339,3 +369,4 @@ function CatalogPage() {
     </>
   );
 }
+
