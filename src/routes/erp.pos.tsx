@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Banknote, Barcode, CreditCard, Minus, Plus, ScanLine, Search, ShoppingBag, Trash2 } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Banknote, Barcode, CreditCard, Minus, PackageCheck, Plus, ScanLine, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +32,9 @@ function PosPage() {
   const [category, setCategory] = useState("All");
   const [customerId, setCustomerId] = useState("none");
   const [discount, setDiscount] = useState("0");
+  const [lastOrder, setLastOrder] = useState<{ order_number: number; units: number; total: number } | null>(null);
   const sale = useErpAction<{ sale_id: string; receipt_number: number; total: number; units: number }>("erp_complete_pos_sale");
+  const placeOrder = useErpAction<{ order_id: string; order_number: number; status: string }>("erp_place_sales_order");
   const isRetailLocation = locations.some(
     (location) => location.id === locationId && location.location_type === "retail",
   );
@@ -68,8 +70,9 @@ function PosPage() {
   });
   const lines=Object.values(cart);
   const subtotal=lines.reduce((sum,line)=>sum+Number(line.product["price"]??0)*line.quantity,0);
-  const discountAmount=subtotal*Math.max(0,Math.min(100,Number(discount)||0))/100;
-  const tax=(subtotal-discountAmount)*Number(data.tax_rate??0.0825);
+  const cartNeedsBackorder=lines.some((line)=>line.quantity>available(line.product));
+  const discountAmount=cartNeedsBackorder?0:subtotal*Math.max(0,Math.min(100,Number(discount)||0))/100;
+  const tax=cartNeedsBackorder?0:(subtotal-discountAmount)*Number(data.tax_rate??0.0825);
   const total=subtotal-discountAmount+tax;
   const add=(product:Obj,delta=1)=>{
     if(!isRetailLocation)return;
@@ -85,14 +88,24 @@ function PosPage() {
   };
   const complete=async()=>{
     if(!isRetailLocation || lines.length===0)return;
+    if(cartNeedsBackorder){
+      sale.reset();
+      const order=await placeOrder.mutateAsync({p_location_id:locationId,p_customer_id:customerId==="none"?null:customerId,p_channel:"staff",
+        p_lines:lines.map((line)=>({product_id:productId(line.product),quantity:line.quantity})),p_required_by:null});
+      setLastOrder({order_number:order.order_number,units:lines.reduce((total,line)=>total+line.quantity,0),total:subtotal});
+      setCart({});setDiscount("0");setCustomerId("none");
+      return;
+    }
+    placeOrder.reset();
     await sale.mutateAsync({p_location_id:locationId,p_lines:lines.map((l)=>({product_id:productId(l.product),quantity:l.quantity})),
       p_discount_percent:Number(discount)||0,p_tax_rate:null,p_customer_id:customerId==="none"?null:customerId,p_sales_order_id:null});
-    setCart({});setDiscount("0");setCustomerId("none");
+    setLastOrder(null);setCart({});setDiscount("0");setCustomerId("none");
   };
   const lastReceipt=sale.data;
   return <>
     <PageHeader icon={ScanLine} title="Point of Sale" description={!isRetailLocation?"Choose a retail location in the header to open its register.":`Register · ${locationLabel}`} />
     {lastReceipt && <div className="rounded-xl border border-lime/50 bg-lime-soft p-4 text-sm"><strong>Sale complete · Receipt #{lastReceipt.receipt_number}</strong> · {lastReceipt.units} units · {money(lastReceipt.total)} · Inventory and ledger updated.</div>}
+    {lastOrder && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><div className="flex flex-wrap items-center justify-between gap-3"><p><strong>Sales order #{lastOrder.order_number} placed from POS.</strong> · {lastOrder.units} units · {money(lastOrder.total)} order subtotal. Available units were reserved and any shortage was backordered. No sale or payment is recorded until fulfillment.</p><Button size="sm" variant="outline" asChild><Link to="/erp/sales-orders"><PackageCheck/>View Sales Orders</Link></Button></div></div>}
     {!isRetailLocation && <div role="status" className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-warning-foreground">Choose a retail store in the Active location menu before adding items or completing a sale.</div>}
     <div className="grid gap-5 xl:grid-cols-[1fr_390px]">
       <div className="space-y-4">
@@ -103,24 +116,26 @@ function PosPage() {
         <div className="rounded-xl border bg-card p-4"><CameraBarcodeScanner onDetected={(code)=>scanItem(code)} /></div>
         <div className="flex flex-wrap gap-2">{categories.map((c)=><Button key={c} size="sm" variant={category===c?"default":"outline"} onClick={()=>setCategory(c)}>{c}</Button>)}</div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((p)=><button key={productId(p)} type="button" onClick={()=>add(p)} disabled={available(p)<=0 || !isRetailLocation} className="rounded-xl border bg-card p-4 text-left shadow-card transition hover:border-lime hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-50">
-            <div className="flex items-start justify-between gap-2"><div><p className="text-xs font-semibold text-muted-foreground">{String(p["sku"])}</p><p className="mt-1 font-semibold">{String(p["name"])}</p></div><Badge variant={available(p)>0?"lime":"muted"}>{available(p)} available</Badge></div>
+          {visible.map((p)=><button key={productId(p)} type="button" onClick={()=>add(p)} disabled={!isRetailLocation} className="rounded-xl border bg-card p-4 text-left shadow-card transition hover:border-lime hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-50">
+            <div className="flex items-start justify-between gap-2"><div><p className="text-xs font-semibold text-muted-foreground">{String(p["sku"])}</p><p className="mt-1 font-semibold">{String(p["name"])}</p></div><Badge variant={available(p)>0?"lime":"muted"}>{available(p)>0?`${available(p)} available`:"0 available · order allowed"}</Badge></div>
             <div className="mt-4 flex items-center justify-between"><span className="font-display text-lg font-bold">{money(p["price"])}</span><span className="text-xs text-muted-foreground">{String(p["category"]??"Gear")}</span></div>
           </button>)}
         </div>
       </div>
       <Card className="h-fit shadow-card xl:sticky xl:top-24">
-        <CardHeader className="pb-3"><CardTitle className="flex items-center justify-between font-display text-lg"><span>Current sale</span><Badge variant="muted">{lines.reduce((n,l)=>n+l.quantity,0)} units</Badge></CardTitle></CardHeader>
+        <CardHeader className="pb-3"><CardTitle className="flex items-center justify-between font-display text-lg"><span>{cartNeedsBackorder?"Current order":"Current sale"}</span><Badge variant="muted">{lines.reduce((n,l)=>n+l.quantity,0)} units</Badge></CardTitle></CardHeader>
         <CardContent className="space-y-4">
           {lines.length===0?<div className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground"><ShoppingBag className="mx-auto mb-3 size-6"/>Scan or choose a product to begin.</div>:<div className="max-h-72 space-y-3 overflow-y-auto">{lines.map((line)=><div key={productId(line.product)} className="flex items-start gap-3 border-b pb-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{String(line.product["name"])}</p><p className="text-xs text-muted-foreground">{money(line.product["price"])} each</p><div className="mt-2 flex items-center gap-2"><Button size="icon" variant="outline" className="size-7" onClick={()=>add(line.product,-1)}><Minus className="size-3"/></Button><span className="w-5 text-center text-sm">{line.quantity}</span><Button size="icon" variant="outline" className="size-7" onClick={()=>add(line.product)}><Plus className="size-3"/></Button><Button size="icon" variant="ghost" className="ml-auto size-7" onClick={()=>setCart((current)=>{const next={...current};delete next[productId(line.product)];return next;})}><Trash2 className="size-3.5"/></Button></div></div><span className="text-sm font-semibold">{money(Number(line.product["price"])*line.quantity)}</span></div>)}</div>}
           <div className="space-y-2">
             <Label htmlFor="pos-customer">Customer (optional)</Label>
             <Select value={customerId} onValueChange={setCustomerId}><SelectTrigger id="pos-customer"><SelectValue placeholder="Walk-in customer"/></SelectTrigger><SelectContent><SelectItem value="none">Walk-in customer</SelectItem>{data.customers.map((c)=><SelectItem key={String(c["id"])} value={String(c["id"])}>{String(c["name"])}</SelectItem>)}</SelectContent></Select>
-            <Label htmlFor="pos-discount">Discount %</Label><Input id="pos-discount" type="number" min="0" max="100" step="1" value={discount} onChange={(e)=>setDiscount(e.target.value)}/>
+            <Label htmlFor="pos-discount">Discount %</Label><Input id="pos-discount" type="number" min="0" max="100" step="1" value={discount} disabled={cartNeedsBackorder} onChange={(e)=>setDiscount(e.target.value)}/>
           </div>
-          <div className="space-y-2 border-t pt-3 text-sm"><Line label="Subtotal" value={money(subtotal)}/><Line label="Discount" value={`−${money(discountAmount)}`}/><Line label={`Tax (${(Number(data.tax_rate??0.0825)*100).toFixed(2)}%)`} value={money(tax)}/><div className="flex justify-between pt-2 font-display text-xl font-bold"><span>Total</span><span>{money(total)}</span></div></div>
-          <div className="grid grid-cols-2 gap-2"><Button variant="lime" size="xl" disabled={sale.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><CreditCard/> Complete sale</Button><Button variant="outline" size="xl" disabled={sale.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><Banknote/> Cash</Button></div>
+          <div className="space-y-2 border-t pt-3 text-sm">{cartNeedsBackorder?<><Line label="Sales order subtotal" value={money(subtotal)}/><p className="text-xs text-muted-foreground">No payment or tax is collected now. This sales order uses standard item prices; POS discounts apply to immediate sales only.</p></>:<><Line label="Subtotal" value={money(subtotal)}/><Line label="Discount" value={`−${money(discountAmount)}`}/><Line label={`Tax (${(Number(data.tax_rate??0.0825)*100).toFixed(2)}%)`} value={money(tax)}/><div className="flex justify-between pt-2 font-display text-xl font-bold"><span>Total</span><span>{money(total)}</span></div></>}</div>
+          {cartNeedsBackorder&&<p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">This cart needs more stock than is available. Place it as a sales order; available units will be reserved and the remainder backordered. Find it in Sales Orders and fulfill it after replenishment.</p>}
+          {cartNeedsBackorder?<Button variant="lime" size="xl" className="w-full" disabled={placeOrder.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><PackageCheck/>{placeOrder.isPending?"Placing order…":"Place sales order"}</Button>:<div className="grid grid-cols-2 gap-2"><Button variant="lime" size="xl" disabled={sale.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><CreditCard/> Complete sale</Button><Button variant="outline" size="xl" disabled={sale.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><Banknote/> Cash</Button></div>}
           {sale.error&&<p role="alert" className="text-sm text-destructive">{sale.error.message}</p>}
+          {placeOrder.error&&<p role="alert" className="text-sm text-destructive">{placeOrder.error.message}</p>}
         </CardContent>
       </Card>
     </div>
@@ -178,3 +193,4 @@ function PosPage() {
 }
 
 function Line({label,value}:{label:string;value:string}){return <div className="flex justify-between text-muted-foreground"><span>{label}</span><span className="text-foreground">{value}</span></div>;}
+
