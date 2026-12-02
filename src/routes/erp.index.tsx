@@ -97,6 +97,6 @@ function Dashboard() {
 }
 
 function Metric({label,value,hint,icon}:{label:string;value:string;hint:string;icon:React.ReactNode}) {
-  return <Card className="shadow-card"><CardContent className="flex items-start justify-between gap-3 p-5"><div className="min-w-0 flex-1"><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 whitespace-nowrap font-display text-[clamp(1.125rem,1.75vw,1.5rem)] font-bold leading-tight tracking-tight">{value}</p><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div><div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-lime-soft text-lime-foreground">{icon}</div></CardContent></Card>;
+  return <Card className="shadow-card" style={{ containerType: "inline-size" }}><CardContent className="p-5"><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="text-sm font-medium text-muted-foreground">{label}</p><div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-lime-soft text-lime-foreground">{icon}</div></div><p className="mt-2 max-w-full whitespace-nowrap font-display text-[clamp(1rem,7cqi,1.5rem)] font-bold leading-tight tracking-tight tabular-nums">{value}</p><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></CardContent></Card>;
 }
 
