@@ -28,6 +28,8 @@ type Confirmation = {
   lines: Array<{ name: string; quantity: number; size?: string }>;
 };
 
+const cartLineKey = (productId: string, size?: string) => `${productId}:${size ?? "standard"}`;
+
 function CartPage() {
   const queryClient = useQueryClient();
   const catalog = useStorefrontCatalog();
@@ -48,6 +50,7 @@ function CartPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -83,7 +86,47 @@ function CartPage() {
   const subtotal = cartLines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
   const selectedStore = stores.find((store) => store.id === locationId);
 
+  const setQuantity = (productId: string, size: string | undefined, raw: string) => {
+    const key = cartLineKey(productId, size);
+    setQuantityDrafts((current) => ({ ...current, [key]: raw }));
+    const quantity = Number(raw);
+    if (!raw.trim() || !Number.isSafeInteger(quantity) || quantity < 1) return;
+    setLines((current) => current.map((line) =>
+      line.product_id === productId && line.size === size ? { ...line, quantity } : line,
+    ));
+  };
+
+  const finishQuantityEdit = (productId: string, size: string | undefined) => {
+    const key = cartLineKey(productId, size);
+    const draft = quantityDrafts[key];
+    if (draft !== undefined) {
+      const quantity = Number(draft);
+      if (draft.trim() && Number.isSafeInteger(quantity) && quantity > 0) {
+        setLines((current) => current.map((line) =>
+          line.product_id === productId && line.size === size ? { ...line, quantity } : line,
+        ));
+      } else {
+        setQuantityDrafts((current) => {
+          const next = { ...current };
+          delete next[key];
+          return next;
+        });
+        return;
+      }
+    }
+    setQuantityDrafts((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
   const changeQuantity = (productId: string, change: number, size?: string) => {
+    setQuantityDrafts((current) => {
+      const next = { ...current };
+      delete next[cartLineKey(productId, size)];
+      return next;
+    });
     setLines((current) => current
       .map((line) => line.product_id === productId && line.size === size
         ? { ...line, quantity: line.quantity + change }
@@ -92,6 +135,11 @@ function CartPage() {
   };
 
   const remove = (productId: string, size?: string) => {
+    setQuantityDrafts((current) => {
+      const next = { ...current };
+      delete next[cartLineKey(productId, size)];
+      return next;
+    });
     setLines((current) => current.filter((line) => line.product_id !== productId || line.size !== size));
   };
 
@@ -234,7 +282,17 @@ function CartPage() {
                   <span className="font-semibold">{money(product.price)}</span>
                   <div className="flex items-center gap-2" aria-label={`Quantity: ${quantity}`}>
                     <Button size="icon" variant="outline" aria-label={`Remove one ${product.name}${size ? ` (${size})` : ""}`} onClick={() => changeQuantity(product.id, -1, size)}><Minus /></Button>
-                    <span className="w-7 text-center font-semibold">{quantity}</span>
+                    <Input
+                      className="h-10 w-20 text-center"
+                      type="number"
+                      min="1"
+                      step="1"
+                      inputMode="numeric"
+                      aria-label={`Quantity for ${product.name}${size ? `, size ${size}` : ""}`}
+                      value={quantityDrafts[cartLineKey(product.id, size)] ?? String(quantity)}
+                      onChange={(event) => setQuantity(product.id, size, event.target.value)}
+                      onBlur={() => finishQuantityEdit(product.id, size)}
+                    />
                     <Button size="icon" variant="outline" aria-label={`Add one ${product.name}${size ? ` (${size})` : ""}`} onClick={() => changeQuantity(product.id, 1, size)}><Plus /></Button>
                     <Button size="icon" variant="ghost" aria-label={`Remove ${product.name}${size ? ` (${size})` : ""} from cart`} onClick={() => remove(product.id, size)}><Trash2 /></Button>
                   </div>

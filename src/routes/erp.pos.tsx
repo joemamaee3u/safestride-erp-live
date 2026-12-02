@@ -69,6 +69,7 @@ function PosPage() {
     return matches && (category==="All" || String(p["category"]??"Other")===category);
   });
   const lines=Object.values(cart);
+  const validCart=lines.length>0&&lines.every((line)=>Number.isInteger(line.quantity)&&line.quantity>0);
   const subtotal=lines.reduce((sum,line)=>sum+Number(line.product["price"]??0)*line.quantity,0);
   const cartNeedsBackorder=lines.some((line)=>line.quantity>available(line.product));
   const discountAmount=cartNeedsBackorder?0:subtotal*Math.max(0,Math.min(100,Number(discount)||0))/100;
@@ -81,13 +82,18 @@ function PosPage() {
       if(qty<=0)delete next[id];else next[id]={product,quantity:qty};return next;
     });
   };
+  const setLineQuantity=(product:Obj,raw:string)=>{
+    const id=productId(product);
+    const quantity=raw===""?0:Math.max(0,Math.trunc(Number(raw)||0));
+    setCart((current)=>current[id]?{...current,[id]:{...current[id],quantity}}:current);
+  };
   const scanItem=(raw=scan)=>{
     const code=raw.trim().toLowerCase();if(!code || !isRetailLocation)return;
     const product=saleProducts.find((p)=>[p["barcode"],p["sku"]].some((value)=>String(value??"").toLowerCase()===code));
     if(product){add(product);setScan("");setSearch("");}else setSearch(raw);
   };
   const complete=async()=>{
-    if(!isRetailLocation || lines.length===0)return;
+    if(!isRetailLocation || !validCart)return;
     if(cartNeedsBackorder){
       sale.reset();
       const order=await placeOrder.mutateAsync({p_location_id:locationId,p_customer_id:customerId==="none"?null:customerId,p_channel:"staff",
@@ -125,7 +131,7 @@ function PosPage() {
       <Card className="h-fit shadow-card xl:sticky xl:top-24">
         <CardHeader className="pb-3"><CardTitle className="flex items-center justify-between font-display text-lg"><span>{cartNeedsBackorder?"Current order":"Current sale"}</span><Badge variant="muted">{lines.reduce((n,l)=>n+l.quantity,0)} units</Badge></CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          {lines.length===0?<div className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground"><ShoppingBag className="mx-auto mb-3 size-6"/>Scan or choose a product to begin.</div>:<div className="max-h-72 space-y-3 overflow-y-auto">{lines.map((line)=><div key={productId(line.product)} className="flex items-start gap-3 border-b pb-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{String(line.product["name"])}</p><p className="text-xs text-muted-foreground">{money(line.product["price"])} each</p><div className="mt-2 flex items-center gap-2"><Button size="icon" variant="outline" className="size-7" onClick={()=>add(line.product,-1)}><Minus className="size-3"/></Button><span className="w-5 text-center text-sm">{line.quantity}</span><Button size="icon" variant="outline" className="size-7" onClick={()=>add(line.product)}><Plus className="size-3"/></Button><Button size="icon" variant="ghost" className="ml-auto size-7" onClick={()=>setCart((current)=>{const next={...current};delete next[productId(line.product)];return next;})}><Trash2 className="size-3.5"/></Button></div></div><span className="text-sm font-semibold">{money(Number(line.product["price"])*line.quantity)}</span></div>)}</div>}
+          {lines.length===0?<div className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground"><ShoppingBag className="mx-auto mb-3 size-6"/>Scan or choose a product to begin.</div>:<div className="max-h-72 space-y-3 overflow-y-auto">{lines.map((line)=><div key={productId(line.product)} className="flex items-start gap-3 border-b pb-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{String(line.product["name"])}</p><p className="text-xs text-muted-foreground">{money(line.product["price"])} each</p><div className="mt-2 flex items-center gap-2"><Button size="icon" variant="outline" className="size-7" aria-label={`Remove one ${String(line.product["name"])}`} onClick={()=>add(line.product,-1)}><Minus className="size-3"/></Button><Input className="h-8 w-20 text-center" type="number" min="1" step="1" aria-label={`Quantity for ${String(line.product["name"])}`} value={line.quantity} onChange={(event)=>setLineQuantity(line.product,event.target.value)} onBlur={()=>{if(line.quantity<1)setLineQuantity(line.product,"1");}}/><Button size="icon" variant="outline" className="size-7" aria-label={`Add one ${String(line.product["name"])}`} onClick={()=>add(line.product)}><Plus className="size-3"/></Button><Button size="icon" variant="ghost" className="ml-auto size-7" aria-label={`Remove ${String(line.product["name"])} from cart`} onClick={()=>setCart((current)=>{const next={...current};delete next[productId(line.product)];return next;})}><Trash2 className="size-3.5"/></Button></div></div><span className="text-sm font-semibold">{money(Number(line.product["price"])*line.quantity)}</span></div>)}</div>}
           <div className="space-y-2">
             <Label htmlFor="pos-customer">Customer (optional)</Label>
             <Select value={customerId} onValueChange={setCustomerId}><SelectTrigger id="pos-customer"><SelectValue placeholder="Walk-in customer"/></SelectTrigger><SelectContent><SelectItem value="none">Walk-in customer</SelectItem>{data.customers.map((c)=><SelectItem key={String(c["id"])} value={String(c["id"])}>{String(c["name"])}</SelectItem>)}</SelectContent></Select>
@@ -133,7 +139,7 @@ function PosPage() {
           </div>
           <div className="space-y-2 border-t pt-3 text-sm">{cartNeedsBackorder?<><Line label="Sales order subtotal" value={money(subtotal)}/><p className="text-xs text-muted-foreground">No payment or tax is collected now. This sales order uses standard item prices; POS discounts apply to immediate sales only.</p></>:<><Line label="Subtotal" value={money(subtotal)}/><Line label="Discount" value={`−${money(discountAmount)}`}/><Line label={`Tax (${(Number(data.tax_rate??0.0825)*100).toFixed(2)}%)`} value={money(tax)}/><div className="flex justify-between pt-2 font-display text-xl font-bold"><span>Total</span><span>{money(total)}</span></div></>}</div>
           {cartNeedsBackorder&&<p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">This cart needs more stock than is available. Place it as a sales order; available units will be reserved and the remainder backordered. Find it in Sales Orders and fulfill it after replenishment.</p>}
-          {cartNeedsBackorder?<Button variant="lime" size="xl" className="w-full" disabled={placeOrder.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><PackageCheck/>{placeOrder.isPending?"Placing order…":"Place sales order"}</Button>:<div className="grid grid-cols-2 gap-2"><Button variant="lime" size="xl" disabled={sale.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><CreditCard/> Complete sale</Button><Button variant="outline" size="xl" disabled={sale.isPending||lines.length===0||!isRetailLocation} onClick={()=>void complete()}><Banknote/> Cash</Button></div>}
+          {cartNeedsBackorder?<Button variant="lime" size="xl" className="w-full" disabled={placeOrder.isPending||!validCart||!isRetailLocation} onClick={()=>void complete()}><PackageCheck/>{placeOrder.isPending?"Placing order…":"Place sales order"}</Button>:<div className="grid grid-cols-2 gap-2"><Button variant="lime" size="xl" disabled={sale.isPending||!validCart||!isRetailLocation} onClick={()=>void complete()}><CreditCard/> Complete sale</Button><Button variant="outline" size="xl" disabled={sale.isPending||!validCart||!isRetailLocation} onClick={()=>void complete()}><Banknote/> Cash</Button></div>}
           {sale.error&&<p role="alert" className="text-sm text-destructive">{sale.error.message}</p>}
           {placeOrder.error&&<p role="alert" className="text-sm text-destructive">{placeOrder.error.message}</p>}
         </CardContent>
