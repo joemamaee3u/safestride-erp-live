@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ErpRouteImport } from './routes/erp'
 import { Route as ShopRouteImport } from './routes/shop'
+import { Route as ApiSendOrderThankYouRouteImport } from './routes/api.send-order-thank-you'
 import { Route as ErpIndexRouteImport } from './routes/erp.index'
 import { Route as ErpBarcodesRouteImport } from './routes/erp.barcodes'
 import { Route as ErpCustomersRouteImport } from './routes/erp.customers'
@@ -30,6 +31,7 @@ import { Route as ShopIndexRouteImport } from './routes/shop.index'
 import { Route as ShopAccountRouteImport } from './routes/shop.account'
 import { Route as ShopCartRouteImport } from './routes/shop.cart'
 import { Route as ShopPickupRouteImport } from './routes/shop.pickup'
+import { Route as ShopTripPlannerRouteImport } from './routes/shop.trip-planner'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -49,6 +51,11 @@ const ErpRoute = ErpRouteImport.update({
 const ShopRoute = ShopRouteImport.update({
   id: '/shop',
   path: '/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSendOrderThankYouRoute = ApiSendOrderThankYouRouteImport.update({
+  id: '/api/send-order-thank-you',
+  path: '/api/send-order-thank-you',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ErpIndexRoute = ErpIndexRouteImport.update({
@@ -136,12 +143,18 @@ const ShopPickupRoute = ShopPickupRouteImport.update({
   path: '/pickup',
   getParentRoute: () => ShopRoute,
 } as any)
+const ShopTripPlannerRoute = ShopTripPlannerRouteImport.update({
+  id: '/trip-planner',
+  path: '/trip-planner',
+  getParentRoute: () => ShopRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/erp': typeof ErpRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
+  '/api/send-order-thank-you': typeof ApiSendOrderThankYouRoute
   '/erp/barcodes': typeof ErpBarcodesRoute
   '/erp/customers': typeof ErpCustomersRoute
   '/erp/financials': typeof ErpFinancialsRoute
@@ -157,12 +170,14 @@ export interface FileRoutesByFullPath {
   '/shop/account': typeof ShopAccountRoute
   '/shop/cart': typeof ShopCartRoute
   '/shop/pickup': typeof ShopPickupRoute
+  '/shop/trip-planner': typeof ShopTripPlannerRoute
   '/erp/': typeof ErpIndexRoute
   '/shop/': typeof ShopIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/api/send-order-thank-you': typeof ApiSendOrderThankYouRoute
   '/erp/barcodes': typeof ErpBarcodesRoute
   '/erp/customers': typeof ErpCustomersRoute
   '/erp/financials': typeof ErpFinancialsRoute
@@ -178,6 +193,7 @@ export interface FileRoutesByTo {
   '/shop/account': typeof ShopAccountRoute
   '/shop/cart': typeof ShopCartRoute
   '/shop/pickup': typeof ShopPickupRoute
+  '/shop/trip-planner': typeof ShopTripPlannerRoute
   '/erp': typeof ErpIndexRoute
   '/shop': typeof ShopIndexRoute
 }
@@ -187,6 +203,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/erp': typeof ErpRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
+  '/api/send-order-thank-you': typeof ApiSendOrderThankYouRoute
   '/erp/barcodes': typeof ErpBarcodesRoute
   '/erp/customers': typeof ErpCustomersRoute
   '/erp/financials': typeof ErpFinancialsRoute
@@ -202,6 +219,7 @@ export interface FileRoutesById {
   '/shop/account': typeof ShopAccountRoute
   '/shop/cart': typeof ShopCartRoute
   '/shop/pickup': typeof ShopPickupRoute
+  '/shop/trip-planner': typeof ShopTripPlannerRoute
   '/erp/': typeof ErpIndexRoute
   '/shop/': typeof ShopIndexRoute
 }
@@ -212,6 +230,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/erp'
     | '/shop'
+    | '/api/send-order-thank-you'
     | '/erp/barcodes'
     | '/erp/customers'
     | '/erp/financials'
@@ -227,12 +246,14 @@ export interface FileRouteTypes {
     | '/shop/account'
     | '/shop/cart'
     | '/shop/pickup'
+    | '/shop/trip-planner'
     | '/erp/'
     | '/shop/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/api/send-order-thank-you'
     | '/erp/barcodes'
     | '/erp/customers'
     | '/erp/financials'
@@ -248,6 +269,7 @@ export interface FileRouteTypes {
     | '/shop/account'
     | '/shop/cart'
     | '/shop/pickup'
+    | '/shop/trip-planner'
     | '/erp'
     | '/shop'
   id:
@@ -256,6 +278,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/erp'
     | '/shop'
+    | '/api/send-order-thank-you'
     | '/erp/barcodes'
     | '/erp/customers'
     | '/erp/financials'
@@ -271,6 +294,7 @@ export interface FileRouteTypes {
     | '/shop/account'
     | '/shop/cart'
     | '/shop/pickup'
+    | '/shop/trip-planner'
     | '/erp/'
     | '/shop/'
   fileRoutesById: FileRoutesById
@@ -280,6 +304,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ErpRoute: typeof ErpRouteWithChildren
   ShopRoute: typeof ShopRouteWithChildren
+  ApiSendOrderThankYouRoute: typeof ApiSendOrderThankYouRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -310,6 +335,13 @@ declare module '@tanstack/react-router' {
       path: '/shop'
       fullPath: '/shop'
       preLoaderRoute: typeof ShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/send-order-thank-you': {
+      id: '/api/send-order-thank-you'
+      path: '/api/send-order-thank-you'
+      fullPath: '/api/send-order-thank-you'
+      preLoaderRoute: typeof ApiSendOrderThankYouRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/erp/': {
@@ -431,6 +463,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopPickupRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/shop/trip-planner': {
+      id: '/shop/trip-planner'
+      path: '/trip-planner'
+      fullPath: '/shop/trip-planner'
+      preLoaderRoute: typeof ShopTripPlannerRouteImport
+      parentRoute: typeof ShopRoute
+    }
   }
 }
 
@@ -472,6 +511,7 @@ interface ShopRouteChildren {
   ShopAccountRoute: typeof ShopAccountRoute
   ShopCartRoute: typeof ShopCartRoute
   ShopPickupRoute: typeof ShopPickupRoute
+  ShopTripPlannerRoute: typeof ShopTripPlannerRoute
   ShopIndexRoute: typeof ShopIndexRoute
 }
 
@@ -479,6 +519,7 @@ const ShopRouteChildren: ShopRouteChildren = {
   ShopAccountRoute: ShopAccountRoute,
   ShopCartRoute: ShopCartRoute,
   ShopPickupRoute: ShopPickupRoute,
+  ShopTripPlannerRoute: ShopTripPlannerRoute,
   ShopIndexRoute: ShopIndexRoute,
 }
 
@@ -489,6 +530,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ErpRoute: ErpRouteWithChildren,
   ShopRoute: ShopRouteWithChildren,
+  ApiSendOrderThankYouRoute: ApiSendOrderThankYouRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
@@ -503,3 +545,4 @@ declare module '@tanstack/react-start' {
     config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }
+

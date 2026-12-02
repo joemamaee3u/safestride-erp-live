@@ -2,19 +2,8 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Search, Shirt, ShoppingBag } from "lucide-react";
 import heroImg from "@/assets/ier-camping-hero.png";
-import productSheet from "@/assets/ier-product-contact-sheet.png";
-import ridgecrestTentImg from "@/assets/ier-product-ier-309.jpg";
-import summitPackImg from "@/assets/ier-product-ier-310.jpg";
-import driftwoodBagImg from "@/assets/ier-product-ier-311.jpg";
-import cloudrestPadImg from "@/assets/ier-product-ier-312.jpg";
-import emberliteStoveImg from "@/assets/ier-product-ier-313.jpg";
-import graniteCookwareImg from "@/assets/ier-product-ier-314.jpg";
-import clearflowFilterImg from "@/assets/ier-product-ier-315.jpg";
-import traverseMugImg from "@/assets/ier-product-ier-316.jpg";
-import beaconLanternImg from "@/assets/ier-product-ier-317.jpg";
-import trailhavenChairImg from "@/assets/ier-product-ier-318.jpg";
-import alpineTarpImg from "@/assets/ier-product-ier-319.jpg";
 import { LoadingState, ErrorState } from "@/components/erp/data-state";
+import { ProductPhoto } from "@/components/shop/product-photo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,79 +18,38 @@ import { useStoreLocations, useStorefrontCatalog, type ErpProduct } from "@/lib/
 import { pageMeta } from "@/lib/seo";
 import { PRODUCT_CATEGORIES } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useStoreCart, type ClothingSize } from "@/lib/store-cart";
 
 export const Route = createFileRoute("/shop/")({
   head: () => ({
-    meta: pageMeta("IER Outdoor Gear & Apparel", "Shop trail, camping, hiking, and outdoor essentials from IER."),
+    meta: pageMeta(
+      "IER Outdoor Gear & Apparel",
+      "Shop trail, camping, hiking, and outdoor essentials from IER.",
+    ),
   }),
   component: CatalogPage,
 });
 
 const CLOTHING_SIZES: ClothingSize[] = ["Small", "Medium", "Large"];
 
-const PRODUCT_PHOTO_INDEX: Record<string, number> = {
-  "SSF-101": 0,
-  "SSF-102": 1,
-  "SSF-103": 2,
-  "SSF-104": 3,
-  "IER-301": 4,
-  "IER-302": 5,
-  "IER-303": 6,
-  "IER-304": 7,
-  "IER-305": 8,
-  "IER-306": 9,
-  "IER-307": 10,
-  "CMP-220": 11,
-  "SSF-105": 12,
-  "IER-308": 13,
-};
-
-const PRODUCT_PHOTOS: Record<string, string> = {
-  "IER-309": ridgecrestTentImg,
-  "IER-310": summitPackImg,
-  "IER-311": driftwoodBagImg,
-  "IER-312": cloudrestPadImg,
-  "IER-313": emberliteStoveImg,
-  "IER-314": graniteCookwareImg,
-  "IER-315": clearflowFilterImg,
-  "IER-316": traverseMugImg,
-  "IER-317": beaconLanternImg,
-  "IER-318": trailhavenChairImg,
-  "IER-319": alpineTarpImg,
-};
-
-function ProductPhoto({ product, className }: { product: ErpProduct; className?: string }) {
-  const photo = PRODUCT_PHOTOS[product.sku];
-  if (photo) {
-    return <img src={photo} alt={product.name} className={cn("h-full w-full object-cover", className)} />;
-  }
-
-  const index = PRODUCT_PHOTO_INDEX[product.sku] ?? 12;
-  const column = index % 4;
-  const row = Math.floor(index / 4);
-
-  return (
-    <div
-      role="img"
-      aria-label={product.name}
-      className={cn("bg-no-repeat", className)}
-      style={{
-        backgroundImage: `url(${productSheet})`,
-        backgroundSize: "400% 400%",
-        backgroundPosition: `${(column / 3) * 100}% ${(row / 3) * 100}%`,
-      }}
-    />
-  );
-}
-
 function CatalogPage() {
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<ErpProduct | null>(null);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, ClothingSize>>({});
-  const { lines: cart, setLines: setCartLines, pickupLocationId, setPickupLocationId } = useStoreCart();
+  const {
+    lines: cart,
+    setLines: setCartLines,
+    pickupLocationId,
+    setPickupLocationId,
+  } = useStoreCart();
   const q = useStorefrontCatalog();
   const locationsQuery = useStoreLocations();
   const products = q.data ?? [];
@@ -129,12 +77,13 @@ function CatalogPage() {
         .reduce((sum, product) => sum + Number(product.quantity_available), 0)
     : 0;
 
-  const productStockByLocation = (product: ErpProduct) => stores.map((store) => ({
-    store,
-    available: products
-      .filter((row) => row.id === product.id && row.location_id === store.id)
-      .reduce((sum, row) => sum + Number(row.quantity_available ?? 0), 0),
-  }));
+  const productStockByLocation = (product: ErpProduct) =>
+    stores.map((store) => ({
+      store,
+      available: products
+        .filter((row) => row.id === product.id && row.location_id === store.id)
+        .reduce((sum, row) => sum + Number(row.quantity_available ?? 0), 0),
+    }));
   const selectedStoreInventory = selectedProduct ? productStockByLocation(selectedProduct) : [];
   const requiresSize = (product: ErpProduct) => product.category.toLowerCase() === "clothing";
 
@@ -237,9 +186,7 @@ function CatalogPage() {
           <div className="mt-8 rounded-xl border border-dashed p-10 text-center">
             <Shirt className="mx-auto mb-3 size-8 text-muted-foreground" />
             <div className="font-semibold">No matching products</div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Try another search or category.
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">Try another search or category.</p>
           </div>
         ) : (
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -273,13 +220,25 @@ function CatalogPage() {
                     {requiresSize(product) && (
                       <Select
                         value={selectedSizes[product.id] ?? ""}
-                        onValueChange={(value) => setSelectedSizes((current) => ({ ...current, [product.id]: value as ClothingSize }))}
+                        onValueChange={(value) =>
+                          setSelectedSizes((current) => ({
+                            ...current,
+                            [product.id]: value as ClothingSize,
+                          }))
+                        }
                       >
-                        <SelectTrigger className="mt-3 w-full" aria-label={"Choose a size for " + product.name}>
+                        <SelectTrigger
+                          className="mt-3 w-full"
+                          aria-label={"Choose a size for " + product.name}
+                        >
                           <SelectValue placeholder="Choose a size" />
                         </SelectTrigger>
                         <SelectContent>
-                          {CLOTHING_SIZES.map((size) => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+                          {CLOTHING_SIZES.map((size) => (
+                            <SelectItem key={size} value={size}>
+                              {size}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     )}
@@ -342,24 +301,32 @@ function CatalogPage() {
                   className="aspect-square w-full rounded-xl bg-[#f3efe8]"
                 />
                 <div>
-                  <p className="text-2xl font-bold">
-                    ${Number(selectedProduct.price).toFixed(2)}
-                  </p>
+                  <p className="text-2xl font-bold">${Number(selectedProduct.price).toFixed(2)}</p>
                   <p className="mt-3 text-sm text-muted-foreground">
-                    {selectedAvailability} available across our stores. Choose a pickup location below. Any shortfall may be backordered.
+                    {selectedAvailability} available across our stores. Choose a pickup location
+                    below. Any shortfall may be backordered.
                   </p>
                   {requiresSize(selectedProduct) && (
                     <div className="mt-4">
                       <p className="mb-2 text-sm font-medium">Choose a size</p>
                       <Select
                         value={selectedSizes[selectedProduct.id] ?? ""}
-                        onValueChange={(value) => setSelectedSizes((current) => ({ ...current, [selectedProduct.id]: value as ClothingSize }))}
+                        onValueChange={(value) =>
+                          setSelectedSizes((current) => ({
+                            ...current,
+                            [selectedProduct.id]: value as ClothingSize,
+                          }))
+                        }
                       >
                         <SelectTrigger aria-label={"Choose a size for " + selectedProduct.name}>
                           <SelectValue placeholder="Select size" />
                         </SelectTrigger>
                         <SelectContent>
-                          {CLOTHING_SIZES.map((size) => <SelectItem key={size} value={size}>{size}</SelectItem>)}
+                          {CLOTHING_SIZES.map((size) => (
+                            <SelectItem key={size} value={size}>
+                              {size}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -369,7 +336,10 @@ function CatalogPage() {
               <div className="mt-5 space-y-3">
                 <div>
                   <h3 className="font-semibold">Choose a pickup location</h3>
-                  <p className="text-sm text-muted-foreground">Selecting a store adds one item to your cart. Your whole order will use this pickup location.</p>
+                  <p className="text-sm text-muted-foreground">
+                    Selecting a store adds one item to your cart. Your whole order will use this
+                    pickup location.
+                  </p>
                 </div>
                 {locationsQuery.isPending ? (
                   <LoadingState label="Loading pickup locations…" />
@@ -378,19 +348,33 @@ function CatalogPage() {
                 ) : (
                   <ul className="space-y-2">
                     {selectedStoreInventory.map(({ store, available: storeQty }) => (
-                      <li key={store.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+                      <li
+                        key={store.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
+                      >
                         <div>
                           <p className="font-medium">{store.name}</p>
-                          {store.address && <p className="text-sm text-muted-foreground">{store.address}</p>}
-                          <p className={cn("text-sm font-semibold", storeQty > 0 ? "text-emerald-800" : "text-amber-800")}>
-                            {storeQty > 0 ? `${storeQty} available for pickup` : "0 available · may be backordered"}
+                          {store.address && (
+                            <p className="text-sm text-muted-foreground">{store.address}</p>
+                          )}
+                          <p
+                            className={cn(
+                              "text-sm font-semibold",
+                              storeQty > 0 ? "text-emerald-800" : "text-amber-800",
+                            )}
+                          >
+                            {storeQty > 0
+                              ? `${storeQty} available for pickup`
+                              : "0 available · may be backordered"}
                           </p>
                         </div>
                         <Button
                           type="button"
                           variant="lime"
                           size="sm"
-                          disabled={requiresSize(selectedProduct) && !selectedSizes[selectedProduct.id]}
+                          disabled={
+                            requiresSize(selectedProduct) && !selectedSizes[selectedProduct.id]
+                          }
                           onClick={() => addToCart(selectedProduct, store.id)}
                         >
                           <ShoppingBag /> Select for pickup here
@@ -401,7 +385,9 @@ function CatalogPage() {
                 )}
                 {cart.length > 0 && pickupLocationId && (
                   <p className="text-sm text-muted-foreground">
-                    Current cart pickup location: {stores.find((store) => store.id === pickupLocationId)?.name ?? "not set"}. Selecting a different store changes the location for the entire cart.
+                    Current cart pickup location:{" "}
+                    {stores.find((store) => store.id === pickupLocationId)?.name ?? "not set"}.
+                    Selecting a different store changes the location for the entire cart.
                   </p>
                 )}
               </div>
